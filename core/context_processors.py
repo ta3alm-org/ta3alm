@@ -27,13 +27,26 @@ def _get_android_app_release_context(request):
 
 def notifications(request):
     """
-    Context processor للإشعارات وإعدادات تحميل تطبيق الأندرويد — يُشغَّل مع كل request.
+    Context processor للإشعارات وإعدادات تحميل تطبيق الأندرويد وضوابط الميزات والصيانة — يُشغَّل مع كل request.
     """
+    user = getattr(request, 'user', None)
+    try:
+        from core.services.platform_controls import (
+            get_effective_features_for_user,
+            get_effective_maintenance_for_user,
+        )
+        ui_features = get_effective_features_for_user(user)
+        ui_maintenance = get_effective_maintenance_for_user(user)
+    except Exception:
+        ui_features = {}
+        ui_maintenance = {'global_blocked': False, 'global_message': '', 'sections': {}}
+
     context = {
         'android_app_release': _get_android_app_release_context(request),
+        'ui_features': ui_features,
+        'ui_maintenance': ui_maintenance,
     }
 
-    user = getattr(request, 'user', None)
     if not user or not user.is_authenticated:
         return context
 

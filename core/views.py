@@ -317,14 +317,22 @@ def support_chat_page(request, thread_id=None):
         SupportMessage.objects.filter(thread=thread, is_from_admin=True, is_read=False).update(is_read=True)
 
     if request.method == 'POST':
+        from core.profanity_filter import check_chat_mute_status, handle_chat_profanity_violation
+        from django.contrib.auth import logout as auth_logout
+        if not acting_as_admin:
+            is_muted, mute_payload = check_chat_mute_status(request.user)
+            if is_muted:
+                if request.headers.get('X-Requested-With') == 'XMLHttpRequest':
+                    return JsonResponse(mute_payload, status=403)
+                messages.error(request, mute_payload['error'])
+                return redirect('support_chat_thread', thread_id=thread.id)
+
         body = str(request.POST.get('body') or '').strip()
         if not body:
             if request.headers.get('X-Requested-With') == 'XMLHttpRequest':
                 return JsonResponse({'error': 'يرجى كتابة نص الرسالة.'}, status=400)
             messages.error(request, 'يرجى كتابة نص الرسالة.')
         else:
-            from core.profanity_filter import handle_chat_profanity_violation
-            from django.contrib.auth import logout as auth_logout
             violated, violation_payload = handle_chat_profanity_violation(
                 request,
                 request.user,
@@ -351,6 +359,11 @@ def support_chat_page(request, thread_id=None):
                         },
                         status=403,
                     )
+                if violation_payload and violation_payload.get('muted'):
+                    if request.headers.get('X-Requested-With') == 'XMLHttpRequest':
+                        return JsonResponse(violation_payload, status=403)
+                    messages.error(request, violation_payload.get('error', ''))
+                    return redirect('support_chat_thread', thread_id=thread.id)
                 err_msg = (violation_payload or {}).get('error') or 'غير مسموح بإرسال ألفاظ مسيئة.'
                 if request.headers.get('X-Requested-With') == 'XMLHttpRequest':
                     return JsonResponse({'error': err_msg}, status=400)

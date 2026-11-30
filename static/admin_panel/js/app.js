@@ -5,11 +5,12 @@ import { initDropdowns } from './components/dropdown.js';
 import { initAjaxForms } from './components/form-handler.js';
 import { initLiveSearchAndFilters } from './components/search.js';
 import { initSidebar } from './components/sidebar.js';
-import { initTabs } from './components/tabs.js';
+import { activateTab, initTabs } from './components/tabs.js';
 import { initDrawerTriggers } from './core/drawer.js';
 import { emit, on } from './core/events.js';
 import { initModalTriggers } from './core/modal.js';
 import { flushDjangoMessages, toast } from './core/notifications.js';
+import { initRouter, navigate } from './core/router.js';
 
 import { initAppReleasePage } from './pages/app-release.js';
 import { initContentHubPage } from './pages/content-hub.js';
@@ -81,6 +82,26 @@ const PAGE_INITIALIZERS = {
     'content-hub': initContentHubPage,
 };
 
+function syncUrlTabs() {
+    const urlTab = new URLSearchParams(window.location.search).get('tab');
+    if (!urlTab) return;
+    document.querySelectorAll('[data-tabs][data-tabs-sync-url="1"]').forEach((group) => {
+        const candidate = group.querySelector(`[data-tab-target="tab-${urlTab}"], [data-tab-target="${urlTab}"]`);
+        if (candidate) activateTab(group, candidate.dataset.tabTarget);
+    });
+}
+
+function mountPage(pageName) {
+    initClientTables();
+    syncUrlTabs();
+    const initPage = PAGE_INITIALIZERS[pageName];
+    if (typeof initPage === 'function') {
+        initPage();
+    }
+}
+
+window.apRouter = { navigate };
+
 document.addEventListener('DOMContentLoaded', () => {
     initSidebar();
     initDropdowns();
@@ -89,14 +110,9 @@ document.addEventListener('DOMContentLoaded', () => {
     initDrawerTriggers();
     initAjaxForms();
     initLiveSearchAndFilters();
-    initClientTables();
     initGlobalMaintenanceSync();
     initCopyHelpers();
     flushDjangoMessages();
 
-    const pageName = document.body.dataset.page || '';
-    const initPage = PAGE_INITIALIZERS[pageName];
-    if (typeof initPage === 'function') {
-        initPage();
-    }
+    initRouter({ mountPage });
 });

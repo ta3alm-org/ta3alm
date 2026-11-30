@@ -38,6 +38,7 @@ class UserDetailSerializer(serializers.ModelSerializer):
     requires_verification = serializers.SerializerMethodField()
     is_teacher_approved = serializers.SerializerMethodField()
     profile_data = serializers.SerializerMethodField()
+    platform_controls = serializers.SerializerMethodField()
 
     class Meta:
         model = User
@@ -46,8 +47,10 @@ class UserDetailSerializer(serializers.ModelSerializer):
             'email', 'phone', 'national_id', 'custom_id',
             'gender', 'gender_display', 'requires_gender',
             'role', 'role_display', 'is_banned', 'is_superuser',
+            'chat_violation_count',
             'is_email_verified', 'requires_verification',
-            'is_profile_complete', 'is_teacher_approved', 'profile_data', 'date_joined',
+            'is_profile_complete', 'is_teacher_approved', 'profile_data',
+            'platform_controls', 'date_joined',
         ]
         read_only_fields = ['id', 'username', 'custom_id', 'role', 'is_banned', 'is_superuser', 'date_joined']
 
@@ -141,3 +144,7 @@ class UserDetailSerializer(serializers.ModelSerializer):
                 'can_view_audit_log': obj.is_superuser or (ap.can_view_audit_log if ap else False),
             }
         return {}
+
+    def get_platform_controls(self, obj):
+        from core.services.platform_controls import build_client_controls_payload
+        return build_client_controls_payload(obj)

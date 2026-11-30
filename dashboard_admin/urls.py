@@ -68,4 +68,8 @@ urlpatterns = [
     path('content-hub/',                           views.manage_content_hub,      name='content_hub'),
     path('content-hub/groups/<int:group_id>/',     views.admin_group_workspace,   name='content_group_workspace'),
     path('content-hub/packages/<int:package_id>/', views.admin_package_workspace, name='content_package_workspace'),
+
+    # التحكم في وضع الصيانة الجزئي وأزرار وميزات المنصة
+    path('platform-controls/',                     views.platform_controls,             name='platform_controls'),
+    path('platform-controls/user-search/',         views.platform_controls_user_search, name='platform_controls_user_search'),
 ]

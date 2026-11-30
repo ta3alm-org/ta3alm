@@ -104,7 +104,14 @@ function initQuickJump() {
             if (first) {
                 e.preventDefault();
                 closeModal(modal);
-                window.location.href = first.getAttribute('href');
+                const href = first.getAttribute('href');
+                if (first.getAttribute('target') === '_blank') {
+                    window.open(href, '_blank', 'noopener');
+                } else if (window.apRouter && typeof window.apRouter.navigate === 'function') {
+                    window.apRouter.navigate(href);
+                } else {
+                    window.location.href = href;
+                }
             }
         }
     });

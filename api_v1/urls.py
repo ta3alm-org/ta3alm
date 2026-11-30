@@ -116,6 +116,7 @@ from .views.group_chat import (
     GroupChatAPIView,
     GroupChatMessageActionAPIView,
 )
+from .views.admin.platform_controls import AdminPlatformControlsAPIView
 
 urlpatterns = [
     # OpenAPI & Swagger Docs
@@ -209,6 +210,7 @@ urlpatterns = [
     path('admin/plans-staff/', AdminPlansAndStaffAPIView.as_view(), name='api_v1_admin_plans_staff'),
     path('admin/support/', AdminSupportInboxAPIView.as_view(), name='api_v1_admin_support'),
     path('admin/content-hub/', AdminContentHubAPIView.as_view(), name='api_v1_admin_content_hub'),
+    path('admin/platform-controls/', AdminPlatformControlsAPIView.as_view(), name='api_v1_admin_platform_controls'),
 
     # 6. Secure Video Playback & Progress & App Integrity
     path('videos/continue-watching/', ContinueWatchingAPIView.as_view(), name='api_v1_video_continue_watching'),

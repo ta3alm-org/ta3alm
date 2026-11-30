@@ -253,3 +253,25 @@
     border-radius: var(--radius-md);
     border: 1px solid var(--border-default);
 }
+
+.ap-spa-progress {
+    position: fixed;
+    top: 0;
+    left: 0;
+    height: 3px;
+    width: 0%;
+    background: var(--accent, #303f3a);
+    z-index: 99999;
+    pointer-events: none;
+    opacity: 0;
+    transition: width 0.25s ease, opacity 0.2s ease;
+}
+
+.ap-spa-progress.is-visible {
+    opacity: 1;
+}
+
+.ap-main.ap-spa-loading {
+    opacity: 0.72;
+    transition: opacity 0.15s ease;
+}

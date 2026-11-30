@@ -33,6 +33,7 @@
     <link rel="stylesheet" href="{% static 'admin_panel/css/tables.css' %}">
     <link rel="stylesheet" href="{% static 'admin_panel/css/overlays.css' %}">
     <link rel="stylesheet" href="{% static 'admin_panel/css/pages.css' %}">
+    <meta name="ap-extra-css-boundary" content="1">
     {% block extra_css %}{% endblock %}
 </head>
 <body data-page="{% block body_page %}{% endblock %}">
@@ -188,7 +189,7 @@
                     <i class="bi bi-journal-bookmark"></i>
                     <span class="ap-nav-label">المناهج والدروس</span>
                 </a>
-                <a href="/admin/core/subject/" target="_blank" rel="noopener"
+                <a href="/admin/core/subject/" target="_blank" rel="noopener" data-no-spa
                    class="ap-nav-link" data-tooltip="المواد الدراسية">
                     <i class="bi bi-book"></i>
                     <span class="ap-nav-label">المواد الدراسية</span>
@@ -218,7 +219,13 @@
                     <i class="bi bi-phone"></i>
                     <span class="ap-nav-label">إصدارات التطبيق و APK</span>
                 </a>
-                <a href="{% url 'admin:index' %}"
+                <a href="{% url 'admin_panel:platform_controls' %}"
+                   class="ap-nav-link {% block nav_platform_controls %}{% endblock %}"
+                   data-tooltip="الصيانة والتحكم بالميزات">
+                    <i class="bi bi-toggles"></i>
+                    <span class="ap-nav-label">الصيانة والتحكم بالميزات</span>
+                </a>
+                <a href="{% url 'admin:index' %}" data-no-spa
                    class="ap-nav-link" data-tooltip="Django Admin">
                     <i class="bi bi-sliders"></i>
                     <span class="ap-nav-label">Django Admin</span>
@@ -240,7 +247,7 @@
                         {% else %}مسؤول{% endif %}
                     </div>
                 </div>
-                <a href="{% url 'account_logout' %}" class="ap-icon-btn" title="تسجيل خروج" aria-label="تسجيل خروج">
+                <a href="{% url 'account_logout' %}" class="ap-icon-btn" title="تسجيل خروج" aria-label="تسجيل خروج" data-no-spa>
                     <i class="bi bi-box-arrow-left"></i>
                 </a>
             </div>
@@ -316,7 +323,7 @@
                         </a>
                         {% endif %}
                         <div class="ap-dropdown-sep"></div>
-                        <a href="{% url 'account_logout' %}" class="ap-dropdown-item is-danger">
+                        <a href="{% url 'account_logout' %}" class="ap-dropdown-item is-danger" data-no-spa>
                             <i class="bi bi-box-arrow-left"></i> تسجيل الخروج
                         </a>
                     </div>
@@ -417,6 +424,6 @@
 
 <script src="{% static 'js/web_shield.js' %}"></script>
 <script type="module" src="{% static 'admin_panel/js/app.js' %}"></script>
-{% block extra_js %}{% endblock %}
+<div id="apExtraJs">{% block extra_js %}{% endblock %}</div>
 </body>
 </html>

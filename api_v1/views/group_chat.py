@@ -12,7 +12,10 @@ from rest_framework.views import APIView
 
 from api_v1.permissions import IsNotBanned
 from assistants.models import AssistantJob
-from core.profanity_filter import handle_chat_profanity_violation
+from core.profanity_filter import (
+    check_chat_mute_status,
+    handle_chat_profanity_violation,
+)
 from students.models import Enrollment
 from teachers.models import Group, GroupChatMessage
 
@@ -116,6 +119,11 @@ class GroupChatAPIView(APIView):
             for m in pinned_qs
         ]
 
+        is_muted, mute_payload = check_chat_mute_status(request.user)
+        if is_moderator:
+            is_muted = False
+            mute_payload = None
+
         return Response({
             'group_id': group.id,
             'group_name': group.name,
@@ -123,7 +131,12 @@ class GroupChatAPIView(APIView):
             'is_chat_locked': group.is_chat_locked,
             'is_moderator': is_moderator,
             'my_role': my_role,
-            'can_send': bool(is_moderator or not group.is_chat_locked),
+            'is_muted': is_muted,
+            'muted_until': (mute_payload or {}).get('muted_until', ''),
+            'mute_remaining_seconds': (mute_payload or {}).get('remaining_seconds', 0),
+            'mute_message': (mute_payload or {}).get('error', ''),
+            'chat_violation_count': int(getattr(request.user, 'chat_violation_count', 0) or 0),
+            'can_send': bool(is_moderator or (not group.is_chat_locked and not is_muted)),
             'pinned_messages': pinned_messages,
             'messages': [
                 serialize_group_chat_message(m, current_user=request.user, is_moderator=is_moderator)
@@ -165,6 +178,11 @@ class GroupChatAPIView(APIView):
                 'deleted_count': deleted_count,
             })
 
+        if not is_moderator:
+            is_muted, mute_payload = check_chat_mute_status(request.user)
+            if is_muted:
+                return Response(mute_payload, status=status.HTTP_403_FORBIDDEN)
+
         if group.is_chat_locked and not is_moderator:
             return Response(
                 {'error': 'الشات مغلق حالياً بواسطة المعلم أو الإدارة.'},
@@ -184,7 +202,7 @@ class GroupChatAPIView(APIView):
             source_label=f'شات المجموعة ({group.name})',
         )
         if violated:
-            if violation_payload and violation_payload.get('banned'):
+            if violation_payload and (violation_payload.get('banned') or violation_payload.get('muted')):
                 return Response(violation_payload, status=status.HTTP_403_FORBIDDEN)
             return Response(
                 {'error': (violation_payload or {}).get('error') or 'محتوى غير لائق.'},

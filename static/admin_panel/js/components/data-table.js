@@ -2,6 +2,8 @@
 
 export function initClientTables() {
     document.querySelectorAll('[data-table-scope]').forEach((scope) => {
+        if (scope.dataset.tableInit === '1') return;
+        scope.dataset.tableInit = '1';
         const table = scope.querySelector('table');
         if (!table) return;
         const tbody = table.querySelector('tbody');

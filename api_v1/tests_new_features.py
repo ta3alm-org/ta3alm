@@ -7,6 +7,7 @@ import tempfile
 
 from django.contrib.auth import get_user_model
 from django.core.cache import cache
+from django.core.exceptions import ValidationError
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.http import HttpResponse
 from django.test import Client, RequestFactory, TestCase, override_settings
@@ -18,8 +19,13 @@ from accounts.models import EmailVerification, StudentProfile
 from api_v1.authentication import generate_jwt_pair
 from api_v1.models import DeviceBlock
 from api_v1.video_security import unseal_video_reference
-from core.models import SiteSetting, Subject, SupportMessage
+from core.models import SiteSetting, Subject, SupportMessage, SupportThread, UserAccessOverride
 from core.profanity_filter import detect_profanity
+from core.services.platform_controls import (
+    save_feature_flags_settings,
+    save_maintenance_settings,
+    save_user_override_settings,
+)
 from students.models import Enrollment
 from ta3alm_project.middleware.web_device import FrontendHardeningMiddleware
 from teachers.models import CoursePackage, Group, GroupChatMessage, Lecture, SubscriptionPlan, TeacherProfile, VideoCode
@@ -350,23 +356,85 @@ class NewFeaturesTestSuite(TestCase):
             res = detect_profanity(safe)
             self.assertFalse(res.detected, f'False positive on safe curriculum text: {safe} ({res})')
 
-    def test_student_profanity_in_group_and_support_chat_triggers_instant_ban(self):
+    def test_student_profanity_graduated_3_strikes_and_zero_delivery(self):
+        self.student_user.gender = 'male'
+        self.student_user.save(update_fields=['gender'])
         student_hdr = self._auth_header(self.student_user)
         install_id = 'test-install-profanity-group-001'
 
-        r_bad = self.client.post(
+        # المخالفة الأولى: تحذير + قفل الشات 30 دقيقة + عدم وصول الرسالة للشات
+        r_s1 = self.client.post(
             f'/api/v1/groups/{self.group.id}/chat/',
             {'body': 'شَـرْمُـوْطَـة'},
             format='json',
             HTTP_X_DEVICE_ID=install_id,
             **student_hdr,
         )
-        self.assertEqual(r_bad.status_code, status.HTTP_403_FORBIDDEN)
-        self.assertEqual(r_bad.data.get('code'), 'DEVICE_BLOCKED')
+        self.assertEqual(r_s1.status_code, status.HTTP_403_FORBIDDEN)
+        self.assertEqual(r_s1.data.get('code'), 'CHAT_PROFANITY_WARN_MUTE')
+        self.assertEqual(r_s1.data.get('mute_minutes'), 30)
+        self.assertFalse(r_s1.data.get('is_banned'))
+        self.assertEqual(GroupChatMessage.objects.filter(group=self.group).count(), 0)
+
+        self.student_user.refresh_from_db()
+        self.assertFalse(self.student_user.is_banned)
+        self.assertEqual(self.student_user.chat_violation_count, 1)
+        self.assertTrue(self.student_user.is_chat_muted())
+
+        # محاولة إرسال رسالة محترمة أثناء الكتم -> مرفوضة بـ CHAT_MUTED
+        r_muted = self.client.post(
+            f'/api/v1/groups/{self.group.id}/chat/',
+            {'body': 'السلام عليكم يا أصدقائي'},
+            format='json',
+            HTTP_X_DEVICE_ID=install_id,
+            **student_hdr,
+        )
+        self.assertEqual(r_muted.status_code, status.HTTP_403_FORBIDDEN)
+        self.assertEqual(r_muted.data.get('code'), 'CHAT_MUTED')
+        self.assertEqual(GroupChatMessage.objects.filter(group=self.group).count(), 0)
+
+        # إنهاء فترة الكتم الأولى لمحاكاة انتهاء الـ 30 دقيقة
+        self.student_user.chat_muted_until = timezone.now() - timedelta(minutes=1)
+        self.student_user.save(update_fields=['chat_muted_until'])
+
+        # المخالفة الثانية: تحذير أخير + قفل الشات 3 ساعات (180 دقيقة) + عدم وصول الرسالة
+        r_s2 = self.client.post(
+            f'/api/v1/groups/{self.group.id}/chat/',
+            {'body': 'كـ سـ مـ ك'},
+            format='json',
+            HTTP_X_DEVICE_ID=install_id,
+            **student_hdr,
+        )
+        self.assertEqual(r_s2.status_code, status.HTTP_403_FORBIDDEN)
+        self.assertEqual(r_s2.data.get('code'), 'CHAT_PROFANITY_WARN_MUTE')
+        self.assertEqual(r_s2.data.get('mute_minutes'), 180)
+        self.assertFalse(r_s2.data.get('is_banned'))
+        self.assertEqual(GroupChatMessage.objects.filter(group=self.group).count(), 0)
+
+        self.student_user.refresh_from_db()
+        self.assertEqual(self.student_user.chat_violation_count, 2)
+        self.assertGreater(self.student_user.chat_mute_remaining_seconds(), 10000)
+
+        # إنهاء فترة الكتم الثانية لمحاكاة انتهاء الـ 3 ساعات
+        self.student_user.chat_muted_until = timezone.now() - timedelta(minutes=1)
+        self.student_user.save(update_fields=['chat_muted_until'])
+
+        # المخالفة الثالثة: حظر نهائي للحساب والجهاز + عدم وصول الرسالة
+        r_s3 = self.client.post(
+            f'/api/v1/groups/{self.group.id}/chat/',
+            {'body': 'متناك'},
+            format='json',
+            HTTP_X_DEVICE_ID=install_id,
+            **student_hdr,
+        )
+        self.assertEqual(r_s3.status_code, status.HTTP_403_FORBIDDEN)
+        self.assertEqual(r_s3.data.get('code'), 'DEVICE_BLOCKED')
+        self.assertTrue(r_s3.data.get('is_banned'))
         self.assertEqual(GroupChatMessage.objects.filter(group=self.group).count(), 0)
 
         self.student_user.refresh_from_db()
         self.assertTrue(self.student_user.is_banned)
+        self.assertEqual(self.student_user.chat_violation_count, 3)
         self.assertTrue(
             DeviceBlock.objects.filter(installation_id=install_id, is_active=True).exists()
         )
@@ -379,10 +447,10 @@ class NewFeaturesTestSuite(TestCase):
         self.assertEqual(r_meta.status_code, status.HTTP_200_OK)
         self.assertFalse(r_meta.data['boot_gate']['boot_allowed'])
 
-        # طالب ثانٍ يرسل لفظاً مشفراً في الدعم الفني
-        second_student = User.objects.create_user(
-            username='student_profanity_2',
-            email='stud_prof2@ta3alm.online',
+        # التحقق من حارس طبقة النماذج (Defense-in-Depth) في GroupChatMessage و SupportMessage
+        clean_student = User.objects.create_user(
+            username='student_profanity_model',
+            email='stud_prof_model@ta3alm.online',
             password='StudentPassword123!',
             first_name='يوسف',
             last_name='حسين',
@@ -390,32 +458,14 @@ class NewFeaturesTestSuite(TestCase):
             gender='male',
             role='student',
         )
-        EmailVerification.objects.create(
-            user=second_student,
-            code='555555',
-            is_verified=True,
-            expires_at=timezone.now() + timedelta(days=1),
-        )
-        StudentProfile.objects.create(user=second_student, parent_phone='01099999997')
-        second_hdr = self._auth_header(second_student)
-        install_id_2 = 'test-install-profanity-support-002'
+        with self.assertRaises(ValidationError):
+            GroupChatMessage.objects.create(group=self.group, sender=clean_student, body='شرموطة')
+        self.assertEqual(GroupChatMessage.objects.filter(group=self.group).count(), 0)
 
-        r_sup = self.client.post(
-            '/api/v1/support/chat/',
-            {'body': 'كـ سـ مـ ك'},
-            format='json',
-            HTTP_X_DEVICE_ID=install_id_2,
-            **second_hdr,
-        )
-        self.assertEqual(r_sup.status_code, status.HTTP_403_FORBIDDEN)
-        self.assertEqual(r_sup.data.get('code'), 'DEVICE_BLOCKED')
-        self.assertEqual(SupportMessage.objects.filter(sender=second_student).count(), 0)
-
-        second_student.refresh_from_db()
-        self.assertTrue(second_student.is_banned)
-        self.assertTrue(
-            DeviceBlock.objects.filter(installation_id=install_id_2, is_active=True).exists()
-        )
+        thread = SupportThread.objects.create(user=clean_student)
+        with self.assertRaises(ValidationError):
+            SupportMessage.objects.create(thread=thread, sender=clean_student, body='كسمك', is_from_admin=False)
+        self.assertEqual(SupportMessage.objects.filter(sender=clean_student).count(), 0)
 
     def test_account_only_ban_blocks_metadata_boot_gate_and_web_client(self):
         banned_user = User.objects.create_user(
@@ -553,5 +603,106 @@ class NewFeaturesTestSuite(TestCase):
             'https://iframe.mediadelivery.net/embed/1234/abcd-efgh',
             unseal_video_reference(r_bny.data['source']['sealed_video_ref'], r_bny.data['session_id'], r_bny.data['playback_token']),
         )
+
+    def test_granular_maintenance_and_feature_toggles_and_user_overrides(self):
+        self.student_user.gender = 'male'
+        self.student_user.save(update_fields=['gender'])
+        self.teacher_user.gender = 'male'
+        self.teacher_user.save(update_fields=['gender'])
+
+        student_hdr = self._auth_header(self.student_user)
+        teacher_hdr = self._auth_header(self.teacher_user)
+        admin_hdr = self._auth_header(self.admin_user)
+
+        # 1) صيانة عامة موجهة لفئة الطلاب فقط -> تمنع الطالب وتسمح للمعلم والإدارة
+        save_maintenance_settings(
+            global_enabled=True,
+            global_roles=['student'],
+            global_message='صيانة مخصصة للطلاب فقط',
+            sections_payload={},
+        )
+        r_stud_dash = self.client.get('/api/v1/student/dashboard/', **student_hdr)
+        self.assertEqual(r_stud_dash.status_code, 503)
+        self.assertEqual(r_stud_dash.json().get('code'), 'MAINTENANCE_MODE')
+
+        r_teach_dash = self.client.get('/api/v1/teacher/dashboard/', **teacher_hdr)
+        self.assertEqual(r_teach_dash.status_code, 200)
+
+        # 2) صيانة جزئية لقسم شات المجموعة لفئة الطلاب فقط
+        save_maintenance_settings(
+            global_enabled=False,
+            global_roles=['student', 'teacher', 'assistant', 'guest'],
+            global_message='صيانة عامة',
+            sections_payload={
+                'group_chat': {
+                    'enabled': True,
+                    'roles': ['student'],
+                    'message': 'شات المجموعات تحت التحديث للطلاب',
+                }
+            },
+        )
+        r_chat_stud = self.client.get(f'/api/v1/groups/{self.group.id}/chat/', **student_hdr)
+        self.assertEqual(r_chat_stud.status_code, 503)
+        self.assertEqual(r_chat_stud.json().get('code'), 'SECTION_MAINTENANCE')
+        self.assertEqual(r_chat_stud.json().get('section'), 'group_chat')
+
+        # بقية أقسام الطالب تعمل بشكل طبيعي، والمعلم يدخل الشات بشكل طبيعي
+        self.assertEqual(self.client.get('/api/v1/student/dashboard/', **student_hdr).status_code, 200)
+        self.assertEqual(self.client.get(f'/api/v1/groups/{self.group.id}/chat/', **teacher_hdr).status_code, 200)
+
+        # إلغاء الصيانة الجزئية لقسم الشات
+        save_maintenance_settings(
+            global_enabled=False,
+            global_roles=['student', 'teacher', 'assistant', 'guest'],
+            global_message='صيانة عامة',
+            sections_payload={
+                'group_chat': {
+                    'enabled': False,
+                    'roles': ['student'],
+                    'message': '',
+                }
+            },
+        )
+
+        # 3) تعطيل زر/تبويب student_group_chat لفئة الطلاب مع تفعيله لطالب واحد محدد عبر UserAccessOverride
+        save_feature_flags_settings(scope='student', flags={'student_group_chat': False})
+        r_chat_disabled = self.client.get(f'/api/v1/groups/{self.group.id}/chat/', **student_hdr)
+        self.assertEqual(r_chat_disabled.status_code, 403)
+        self.assertEqual(r_chat_disabled.json().get('code'), 'FEATURE_DISABLED')
+
+        r_meta_off = self.client.get('/api/v1/public/metadata/', **student_hdr)
+        self.assertFalse(r_meta_off.data['platform_controls']['features']['student_group_chat'])
+
+        # استثناء فردي لهذا الطالب فقط
+        save_user_override_settings(
+            self.student_user,
+            feature_overrides={'student_group_chat': True},
+            notes='سماح تجريبي',
+        )
+        r_chat_ov = self.client.get(f'/api/v1/groups/{self.group.id}/chat/', **student_hdr)
+        self.assertEqual(r_chat_ov.status_code, 200)
+
+        r_meta_on = self.client.get('/api/v1/public/metadata/', **student_hdr)
+        self.assertTrue(r_meta_on.data['platform_controls']['features']['student_group_chat'])
+
+        # 4) اختبار لوحة الإدارة (الويب و API) لإدارة هذه الضوابط وتصفير كتم الشات
+        r_api_get = self.client.get(f'/api/v1/admin/platform-controls/?user_id={self.student_user.id}', **admin_hdr)
+        self.assertEqual(r_api_get.status_code, 200)
+        self.assertEqual(r_api_get.data['user_override']['user_id'], self.student_user.id)
+
+        r_api_post = self.client.post(
+            '/api/v1/admin/platform-controls/',
+            {'action': 'reset_chat_mute', 'user_id': self.student_user.id},
+            format='json',
+            **admin_hdr,
+        )
+        self.assertEqual(r_api_post.status_code, 200)
+
+        web_admin = Client()
+        web_admin.force_login(self.admin_user)
+        self.assertEqual(web_admin.get('/ar/admin-panel/platform-controls/').status_code, 200)
+        self.assertEqual(web_admin.get('/ar/admin-panel/platform-controls/?tab=features&scope=student').status_code, 200)
+        self.assertEqual(web_admin.get(f'/ar/admin-panel/platform-controls/?tab=users&user_id={self.student_user.id}').status_code, 200)
+
 
 

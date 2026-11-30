@@ -9,15 +9,26 @@ from core.models import SiteSetting
 
 class MaintenanceMiddleware:
     """
-    يُظهر صفحة الصيانة لغير المشرفين عند تفعيل وضع الصيانة.
+    يُظهر صفحة الصيانة لغير المشرفين عند تفعيل وضع الصيانة العام أو وضع الصيانة لقسم/نوع مستخدم/مستخدم محدد،
+    كما يمنع الوصول إلى الصفحات المرتبطة بميزات أو أزرار تم إيقافها للمستخدم الحالي.
     """
-    ALLOWED_PREFIXES = ('/admin/', '/admin-panel/', '/accounts/', '/static/', '/media/', '/.well-known/')
+    ALLOWED_PREFIXES = (
+        '/admin/',
+        '/admin-panel/',
+        '/accounts/login/',
+        '/accounts/logout/',
+        '/accounts/google/',
+        '/accounts/password/',
+        '/static/',
+        '/media/',
+        '/.well-known/',
+    )
 
     def __init__(self, get_response):
         self.get_response = get_response
 
     def __call__(self, request):
-        # استثناء الـ API endpoints
+        # استثناء الـ API endpoints (يعالجها ApiSecurityAndActivityAuditMiddleware)
         if request.path.startswith(('/api/', '/teacher/api/')):
             return self.get_response(request)
 
@@ -30,29 +41,47 @@ class MaintenanceMiddleware:
         if any(path.startswith(p) for p in self.ALLOWED_PREFIXES):
             return self.get_response(request)
 
+        user = request.user if getattr(request.user, 'is_authenticated', False) else None
         try:
-            settings = SiteSetting.load()
-            is_maintenance = settings.is_maintenance_mode
-        except Exception:
-            is_maintenance = False
+            from core.services.platform_controls import (
+                evaluate_feature_for_request,
+                evaluate_maintenance_for_request,
+                is_admin_exempt,
+            )
+            if is_admin_exempt(user):
+                return self.get_response(request)
 
-        if is_maintenance and not (
-            request.user.is_authenticated
-            and (request.user.is_superuser or getattr(request.user, 'role', '') == 'admin')
-        ):
-            try:
-                from api_v1.device_security_service import evaluate_boot_security_gate
-                gate = evaluate_boot_security_gate(request, user=request.user if request.user.is_authenticated else None)
-            except Exception:
+            maint_block = evaluate_maintenance_for_request(request, user=user)
+            if maint_block is not None:
                 gate = {
                     'boot_allowed': False,
-                    'code': 'MAINTENANCE_MODE',
-                    'title': 'المنصة في وضع الصيانة حالياً',
-                    'message': 'نقوم حالياً ببعض التحديثات والتحسينات لجعل تجربتك أفضل. سنعود للعمل خلال وقت قصير جداً.',
+                    'code': maint_block['code'],
+                    'title': maint_block['title'],
+                    'message': maint_block['message'],
                     'hardware_id': '',
                     'can_admin_login': False,
                 }
-            return render(request, 'core/security_boot_gate.html', {'gate': gate}, status=503)
+                if maint_block['code'] == 'MAINTENANCE_MODE':
+                    try:
+                        from api_v1.device_security_service import evaluate_boot_security_gate
+                        gate = evaluate_boot_security_gate(request, user=user)
+                    except Exception:
+                        pass
+                return render(request, 'core/security_boot_gate.html', {'gate': gate}, status=503)
+
+            feat_block = evaluate_feature_for_request(request, user=user)
+            if feat_block is not None:
+                gate = {
+                    'boot_allowed': False,
+                    'code': 'FEATURE_DISABLED',
+                    'title': feat_block['title'],
+                    'message': feat_block['message'],
+                    'hardware_id': '',
+                    'can_admin_login': False,
+                }
+                return render(request, 'core/security_boot_gate.html', {'gate': gate}, status=403)
+        except Exception:
+            pass
 
         return self.get_response(request)
 

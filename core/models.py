@@ -58,6 +58,16 @@ class SiteSetting(models.Model):
         default='',
         verbose_name=_("بصمات SHA-256 لشهادات توقيع التطبيق (App Links)"),
     )
+    maintenance_config = models.JSONField(
+        default=dict,
+        blank=True,
+        verbose_name=_("إعدادات الصيانة التفصيلية"),
+    )
+    feature_flags_config = models.JSONField(
+        default=dict,
+        blank=True,
+        verbose_name=_("إعدادات تفعيل وإخفاء الأزرار والميزات"),
+    )
 
     @staticmethod
     def format_sha256_colons(raw: str) -> str:
@@ -183,6 +193,14 @@ class SiteSetting(models.Model):
         if self.android_apk_sha256:
             normalized = self.normalize_file_sha256(self.android_apk_sha256)
             self.android_apk_sha256 = normalized
+        if isinstance(self.maintenance_config, dict):
+            cfg = dict(self.maintenance_config)
+            cfg['global_enabled'] = bool(self.is_maintenance_mode)
+            self.maintenance_config = cfg
+        else:
+            self.maintenance_config = {'global_enabled': bool(self.is_maintenance_mode)}
+        if not isinstance(self.feature_flags_config, dict):
+            self.feature_flags_config = {}
         super().save(*args, **kwargs)
         cache.set(self.CACHE_KEY, self, timeout=60)
 
@@ -513,6 +531,74 @@ class SupportMessage(models.Model):
     def __str__(self):
         sender_tag = 'Admin' if self.is_from_admin else 'User'
         return f"[{sender_tag}] Thread #{self.thread_id}: {self.body[:40]}"
+
+    def save(self, *args, **kwargs):
+        if self._state.adding and not self.is_from_admin:
+            sender = getattr(self, 'sender', None)
+            is_admin_sender = bool(
+                sender is not None
+                and (getattr(sender, 'is_superuser', False) or getattr(sender, 'role', '') == 'admin')
+            )
+            if not is_admin_sender:
+                from django.core.exceptions import ValidationError
+                from core.profanity_filter import detect_profanity
+                if detect_profanity(self.body or '').detected:
+                    raise ValidationError('تم منع حفظ الرسالة لاحتوائها على ألفاظ غير لائقة.')
+        super().save(*args, **kwargs)
+
+
+class UserAccessOverride(models.Model):
+    """تخصيص فردي لأزرار وميزات وأقسام الصيانة لمستخدم معيّن."""
+    user = models.OneToOneField(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name='access_override',
+        verbose_name=_("المستخدم"),
+    )
+    feature_overrides = models.JSONField(
+        default=dict,
+        blank=True,
+        verbose_name=_("تخصيص الأزرار والميزات"),
+    )
+    maintenance_sections = models.JSONField(
+        default=dict,
+        blank=True,
+        verbose_name=_("تخصيص أقسام الصيانة"),
+    )
+    notes = models.CharField(
+        max_length=255,
+        blank=True,
+        default='',
+        verbose_name=_("ملاحظات الإدارة"),
+    )
+    updated_at = models.DateTimeField(auto_now=True, verbose_name=_("آخر تحديث"))
+
+    class Meta:
+        verbose_name = _("تخصيص وصول مستخدم")
+        verbose_name_plural = _("تخصيصات وصول المستخدمين")
+
+    @staticmethod
+    def cache_key_for(user_id: int) -> str:
+        return f"ta3alm:user_access_override:{user_id}"
+
+    def save(self, *args, **kwargs):
+        from django.core.cache import cache
+        if not isinstance(self.feature_overrides, dict):
+            self.feature_overrides = {}
+        if not isinstance(self.maintenance_sections, dict):
+            self.maintenance_sections = {}
+        super().save(*args, **kwargs)
+        cache.delete(self.cache_key_for(self.user_id))
+
+    def delete(self, *args, **kwargs):
+        from django.core.cache import cache
+        uid = self.user_id
+        res = super().delete(*args, **kwargs)
+        cache.delete(self.cache_key_for(uid))
+        return res
+
+    def __str__(self):
+        return f"UserAccessOverride(user_id={self.user_id})"
 
 
 class ClientErrorReport(models.Model):

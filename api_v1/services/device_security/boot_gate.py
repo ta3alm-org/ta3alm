@@ -281,18 +281,19 @@ def evaluate_boot_security_gate(
             'can_admin_login': False,
         }
 
-    # 5) فحص وضع الصيانة العام
-    is_admin = bool(
-        user is not None
-        and getattr(user, 'is_authenticated', False)
-        and (getattr(user, 'is_superuser', False) or getattr(user, 'role', '') == 'admin')
+    # 5) فحص وضع الصيانة العام (مع مراعاة الفئات المستهدفة والتخصيص الفردي)
+    from core.services.platform_controls import (
+        get_effective_maintenance_for_user,
+        is_admin_exempt,
     )
-    if site_settings.is_maintenance_mode and not is_admin:
+    is_admin = is_admin_exempt(user)
+    eff_maint = get_effective_maintenance_for_user(user)
+    if eff_maint.get('global_blocked') and not is_admin:
         return {
             'boot_allowed': False,
             'code': 'MAINTENANCE_MODE',
             'title': 'المنصة في وضع الصيانة حالياً',
-            'message': 'نقوم حالياً ببعض التحسينات والصيانة لخدمتكم بشكل أفضل. سنعود للعمل خلال وقت قصير.',
+            'message': eff_maint.get('global_message') or 'نقوم حالياً ببعض التحسينات والصيانة لخدمتكم بشكل أفضل. سنعود للعمل خلال وقت قصير.',
             'hardware_id': hw_id,
             'is_maintenance_mode': True,
             'can_admin_login': can_admin_login,
@@ -304,7 +305,7 @@ def evaluate_boot_security_gate(
         'title': '',
         'message': '',
         'hardware_id': hw_id,
-        'is_maintenance_mode': bool(site_settings.is_maintenance_mode),
+        'is_maintenance_mode': bool(eff_maint.get('global_blocked')),
         'can_admin_login': can_admin_login,
     }
     if request is not None and client_signals is None:

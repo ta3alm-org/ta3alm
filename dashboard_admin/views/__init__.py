@@ -118,3 +118,7 @@ from dashboard_admin.views.content_hub import (
     admin_package_workspace,
     manage_content_hub,
 )
+from dashboard_admin.views.platform_controls import (
+    platform_controls,
+    platform_controls_user_search,
+)

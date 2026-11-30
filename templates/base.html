@@ -9,6 +9,7 @@
     
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="csrf-token" content="{{ csrf_token }}">
     <link rel="icon" href="{% static 'images/favicon.png' %}" type="image/png">
     
     <title>{% block meta_title %}{% trans "منصة تعلّم | أقوى منصة تعليمية في مصر" %}{% endblock %}</title>
@@ -297,13 +298,13 @@
             </div>
 
             <div class="d-flex align-items-center gap-2">
-                
-                
+                {% if ui_features.btn_whatsapp_contact|default:True %}
                 <a href="https://wa.me/+201507200894" target="_blank"
                     class="btn btn-sm btn-outline-warning text-white fw-bold d-flex align-items-center rounded-pill px-3 mobile-small-text nowrap-text">
                     <i class="bi bi-whatsapp me-1"></i>
                     <span>{% trans "تواصل معنا" %}</span>
                 </a>
+                {% endif %}
 
                 
                 {% if user.is_authenticated %}
@@ -337,58 +338,82 @@
             {% if user.is_authenticated %}
             
             {% if user.role == 'teacher' %}
+            {% if ui_features.teacher_dashboard|default:True %}
             <a href="{% url 'teacher_dashboard' %}" class="sidebar-link">
                 <i class="bi bi-speedometer2"></i>
                 <span>{% trans "لوحة المعلم" %}</span>
             </a>
+            {% endif %}
+            {% if ui_features.teacher_packages|default:True %}
             <a href="{% url 'teacher_packages' %}" class="sidebar-link">
                 <i class="bi bi-box-seam"></i>
                 <span>{% trans "إدارة الحزم" %}</span>
             </a>
+            {% endif %}
+            {% if ui_features.teacher_manage_assistants|default:True %}
             <a href="{% url 'manage_assistants' %}" class="sidebar-link">
                 <i class="bi bi-people"></i>
                 <span>{% trans "المساعدين" %}</span>
             </a>
+            {% endif %}
+            {% if ui_features.teacher_wallet|default:True %}
             <a href="{% url 'teacher_wallet' %}" class="sidebar-link">
                 <i class="bi bi-wallet2"></i>
                 <span>{% trans "المحفظة" %}</span>
             </a>
+            {% endif %}
+            {% if ui_features.teacher_subscription|default:True %}
             <a href="{% url 'subscription_info' %}" class="sidebar-link">
                 <i class="bi bi-star"></i>
                 <span>{% trans "الاشتراك" %}</span>
             </a>
+            {% endif %}
+            {% if ui_features.btn_profile_edit|default:True %}
             <a href="{% url 'teacher_settings' %}" class="sidebar-link">
                 <i class="bi bi-gear"></i>
                 <span>{% trans "الملف الشخصي" %}</span>
             </a>
+            {% endif %}
 
             {% elif user.role == 'student' %}
+            {% if ui_features.student_dashboard|default:True %}
             <a href="{% url 'student_dashboard' %}" class="sidebar-link">
                 <i class="bi bi-speedometer2"></i>
                 <span>{% trans "لوحة الطالب" %}</span>
             </a>
+            {% endif %}
+            {% if ui_features.nav_search_groups|default:True %}
             <a href="{% url 'search_groups' %}" class="sidebar-link">
                 <i class="bi bi-search"></i>
                 <span>{% trans "بحث عن مدرس" %}</span>
             </a>
+            {% endif %}
+            {% if ui_features.nav_packages_store|default:True %}
             <a href="{% url 'list_packages' %}" class="sidebar-link">
                 <i class="bi bi-shop"></i>
                 <span>{% trans "تصفح الكورسات" %}</span>
             </a>
+            {% endif %}
+            {% if ui_features.btn_profile_edit|default:True %}
             <a href="{% url 'student_settings' %}" class="sidebar-link">
                 <i class="bi bi-person-gear"></i>
                 <span>{% trans "بياناتي" %}</span>
             </a>
+            {% endif %}
 
             {% elif user.role == 'assistant' %}
+            {% if ui_features.assistant_dashboard|default:True %}
             <a href="{% url 'assistant_dashboard' %}" class="sidebar-link">
                 <i class="bi bi-speedometer2"></i>
                 <span>{% trans "لوحة المساعد" %}</span>
             </a>
+            {% endif %}
+            {% if ui_features.assistant_find_teacher|default:True %}
             <a href="{% url 'find_teacher' %}" class="sidebar-link">
                 <i class="bi bi-briefcase"></i>
                 <span>{% trans "بحث عن عمل" %}</span>
             </a>
+            {% endif %}
 
             {% elif user.is_superuser %}
             <a href="{% url 'admin_panel:dashboard' %}" class="sidebar-link">
@@ -399,16 +424,25 @@
             
 
             
-            {% if user.is_authenticated %}
+            {% if user.is_authenticated and ui_features.nav_trusted_devices|default:True %}
             <a href="{% url 'web_trusted_devices' %}" class="sidebar-link mt-2">
                 <i class="bi bi-shield-check text-primary"></i>
                 <span>{% trans "الأجهزة المتصلة والأمان" %}</span>
             </a>
             {% endif %}
+            {% if user.is_authenticated and ui_features.btn_support_chat|default:True %}
+            <a href="{% url 'support_chat' %}" class="sidebar-link">
+                <i class="bi bi-chat-dots text-danger"></i>
+                <span>{% trans "الدعم الفني المباشر" %}</span>
+            </a>
+            {% endif %}
+            {% if ui_features.nav_platform_guide|default:True %}
             <a href="{% url 'platform_guide' %}" class="sidebar-link mt-2">
                 <i class="bi bi-info-circle-fill text-primary"></i>
                 <span>{% trans "دليل المنصة" %}</span>
             </a>
+            {% endif %}
+            {% if ui_features.nav_privacy_terms|default:True %}
             <a href="{% url 'privacy_policy' %}" class="sidebar-link">
                 <i class="bi bi-shield-lock text-success"></i>
                 <span>{% trans "سياسة الخصوصية" %}</span>
@@ -417,19 +451,21 @@
                 <i class="bi bi-file-text text-secondary"></i>
                 <span>{% trans "الشروط والأحكام" %}</span>
             </a>
+            {% endif %}
 
             <hr class="my-3">
 
-            
+            {% if ui_features.nav_notifications|default:True %}
             <a href="{% url 'all_notifications' %}" class="sidebar-link d-flex justify-content-between">
                 <span><i class="bi bi-bell"></i> {% trans "الإشعارات" %}</span>
                 {% if unread_count > 0 %}
                 <span class="badge bg-danger rounded-pill">{{ unread_count }}</span>
                 {% endif %}
             </a>
+            {% endif %}
 
             
-            <form method="post" action="{% url 'account_logout' %}">
+            <form method="post" action="{% url 'account_logout' %}" data-no-spa>
                 {% csrf_token %}
                 <button type="submit" class="sidebar-link w-100 text-start border-0 bg-transparent text-danger">
                     <i class="bi bi-box-arrow-right text-danger"></i>
@@ -438,26 +474,30 @@
             </form>
 
             {% else %}
+            {% if ui_features.nav_home|default:True %}
             <a href="{% url 'home' %}" class="sidebar-link">
                 <i class="bi bi-house"></i>
                 <span>{% trans "الرئيسية" %}</span>
             </a>
+            {% endif %}
             <a href="{% url 'account_login' %}" class="sidebar-link">
                 <i class="bi bi-box-arrow-in-right"></i>
                 <span>{% trans "تسجيل الدخول" %}</span>
             </a>
+            {% if ui_features.btn_register|default:True %}
             <a href="{% url 'account_signup' %}" class="sidebar-link">
                 <i class="bi bi-person-plus"></i>
                 <span>{% trans "إنشاء حساب" %}</span>
             </a>
+            {% endif %}
             {% endif %}
 
             <hr class="my-3">
 
             <h6 class="text-muted small fw-bold px-3 mb-2">{% trans "الإعدادات العامة" %}</h6>
 
-            
-            <form action="{% url 'set_language' %}" method="post" class="px-3 mb-2">
+            {% if ui_features.btn_language_switch|default:True %}
+            <form action="{% url 'set_language' %}" method="post" class="px-3 mb-2" data-no-spa>
                 {% csrf_token %}
                 <input name="next" type="hidden" value="{{ request.get_full_path }}">
                 {% if LANGUAGE_CODE == 'ar' %}
@@ -468,17 +508,19 @@
                         class="bi bi-translate"></i> العربية</button>
                 {% endif %}
             </form>
+            {% endif %}
 
-            
+            {% if ui_features.btn_dark_mode|default:True %}
             <div class="px-3">
                 <button class="btn btn-outline-secondary btn-sm w-100" id="darkModeSidebar"><i
                         class="bi bi-moon-stars"></i> {% trans "الوضع الليلي" %}</button>
             </div>
+            {% endif %}
         </div>
     </div>
 
     
-    <main class="py-4">
+    <main id="ta3almSpaMain" class="py-4">
         {% if messages %}
         <div class="container">
             {% for message in messages %}
@@ -966,7 +1008,8 @@
     </script>
     {% endif %}
     <script src="{% static 'js/web_shield.js' %}"></script>
-    {% block extra_js %}{% endblock %}
+    <script defer src="{% static 'js/spa_engine.js' %}"></script>
+    <div id="ta3almPageScripts">{% block extra_js %}{% endblock %}</div>
 </body>
 
 </html>

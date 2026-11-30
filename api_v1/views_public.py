@@ -134,12 +134,14 @@ class PublicMetadataAPIView(APIView):
             'abnormal_dns_detected': _flag('HTTP_X_ABNORMAL_DNS', 'abnormal_dns'),
         }
         from .device_security_service import evaluate_boot_security_gate
+        from core.services.platform_controls import build_client_controls_payload
         resolved_user = request.user if getattr(request.user, 'is_authenticated', False) else None
         boot_gate = evaluate_boot_security_gate(
             request,
             client_signals=client_signals,
             user=resolved_user,
         )
+        platform_controls = build_client_controls_payload(resolved_user)
 
         return Response({
             'subjects': SubjectSerializer(subjects, many=True).data,
@@ -153,8 +155,9 @@ class PublicMetadataAPIView(APIView):
             'support_whatsapp': '+201507200894',
             'support_email': 'support@ta3alm.online',
             'google_web_client_id': google_web_client_id,
-            'is_maintenance_mode': site_settings.is_maintenance_mode,
+            'is_maintenance_mode': bool((platform_controls.get('global_maintenance') or {}).get('enabled')),
             'boot_gate': boot_gate,
+            'platform_controls': platform_controls,
             'app_update': site_settings.build_app_update_payload(
                 request=request,
                 client_version_code=client_build,

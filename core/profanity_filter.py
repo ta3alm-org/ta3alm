@@ -449,9 +449,55 @@ def detect_profanity(text: str) -> ProfanityMatch:
     return ProfanityMatch(detected=False)
 
 
+def _format_mute_remaining(seconds: int) -> str:
+    sec = max(1, int(seconds))
+    total_mins = (sec + 59) // 60
+    hours = total_mins // 60
+    mins = total_mins % 60
+    if hours >= 1 and mins == 0:
+        return f"{hours} ساعة" if hours == 1 else f"{hours} ساعات"
+    if hours >= 1:
+        h_label = "ساعة" if hours == 1 else "ساعات"
+        return f"{hours} {h_label} و{mins} دقيقة"
+    return f"{total_mins} دقيقة"
+
+
+def check_chat_mute_status(user) -> tuple[bool, dict | None]:
+    """يتحقق مما إذا كان المستخدم مكتوماً مؤقتاً عن الإرسال في الشات بسبب مخالفة سابقة."""
+    if user is None or not getattr(user, 'is_authenticated', False):
+        return False, None
+    role = getattr(user, 'role', '')
+    admin_profile = getattr(user, 'admin_profile', None)
+    if getattr(user, 'is_superuser', False) or role == 'admin' or (admin_profile and getattr(admin_profile, 'is_active_admin', False)):
+        return False, None
+
+    rem_fn = getattr(user, 'chat_mute_remaining_seconds', None)
+    rem_sec = int(rem_fn()) if callable(rem_fn) else 0
+    if rem_sec <= 0:
+        return False, None
+
+    muted_until = getattr(user, 'chat_muted_until', None)
+    strike_count = int(getattr(user, 'chat_violation_count', 0) or 0)
+    rem_text = _format_mute_remaining(rem_sec)
+    return True, {
+        'muted': True,
+        'banned': False,
+        'is_banned': False,
+        'code': 'CHAT_MUTED',
+        'muted_until': muted_until.isoformat() if muted_until else '',
+        'remaining_seconds': rem_sec,
+        'remaining_minutes': max(1, (rem_sec + 59) // 60),
+        'strike_count': strike_count,
+        'error': f'تم إيقاف الشات عنك مؤقتاً بسبب مخالفة سابقة. متبقي {rem_text}.',
+    }
+
+
 def handle_chat_profanity_violation(request, user, text: str, source_label: str = 'الشات'):
     """
-    يفحص رسالة الشات؛ إن احتوت على لفظ مسيء يُنفّذ حظراً فورياً للحساب والجهاز للطلاب ويُرجع تفاصيل المنع.
+    يفحص رسالة الشات قبل حفظها؛ إن احتوت على لفظ مسيء تُمنع من الوصول تماماً وتُطبَّق عقوبة متدرجة للطالب:
+    1) المرة الأولى: تحذير + قفل الشات 30 دقيقة.
+    2) المرة الثانية: تحذير أخير + قفل الشات 3 ساعات.
+    3) المرة الثالثة: حظر نهائي للحساب والجهاز.
     Returns: (violated: bool, payload: dict | None)
     """
     match = detect_profanity(text)
@@ -459,15 +505,104 @@ def handle_chat_profanity_violation(request, user, text: str, source_label: str 
         return False, None
 
     role = getattr(user, 'role', '') if user is not None else ''
+    admin_profile = getattr(user, 'admin_profile', None) if user is not None else None
     is_admin = bool(
         user is not None
-        and (getattr(user, 'is_superuser', False) or role == 'admin')
+        and (
+            getattr(user, 'is_superuser', False)
+            or role == 'admin'
+            or (admin_profile and getattr(admin_profile, 'is_active_admin', False))
+        )
     )
 
     if role == 'student' and not is_admin:
+        from datetime import timedelta
+        from django.contrib.auth import get_user_model
+        from django.db import transaction
+        from django.utils import timezone
+        from core.notifications_service import notify_platform_admins, notify_user
+
+        UserModel = get_user_model()
+        now = timezone.now()
+        with transaction.atomic():
+            locked_user = UserModel.objects.select_for_update().get(pk=user.pk)
+            locked_user.chat_violation_count = int(getattr(locked_user, 'chat_violation_count', 0) or 0) + 1
+            strike_count = locked_user.chat_violation_count
+
+            if strike_count == 1:
+                until = now + timedelta(minutes=30)
+                locked_user.chat_muted_until = until
+                locked_user.save(update_fields=['chat_violation_count', 'chat_muted_until'])
+            elif strike_count == 2:
+                until = now + timedelta(hours=3)
+                locked_user.chat_muted_until = until
+                locked_user.save(update_fields=['chat_violation_count', 'chat_muted_until'])
+            else:
+                until = None
+                locked_user.save(update_fields=['chat_violation_count'])
+
+        user.chat_violation_count = strike_count
+        if until is not None:
+            user.chat_muted_until = until
+
+        display = user.get_full_name() or user.email or user.username
+
+        if strike_count == 1:
+            warn_msg = (
+                'تحذير (1/3): تم منع وصول رسالتك لاحتوائها على لفظ غير لائق، '
+                'وتم قفل الشات عليك لمدة 30 دقيقة. في حال التكرار سيتم قفل الشات 3 ساعات ثم حظر الحساب.'
+            )
+            try:
+                notify_user(user, 'تحذير أمني في الشات (1/3)', warn_msg)
+                notify_platform_admins(
+                    f'إنذار أول وقفل شات 30 دقيقة ({source_label})',
+                    f'تم منع رسالة مسيئة من الطالب {display} في {source_label} وقفل الشات عنه 30 دقيقة.',
+                    link='/admin-panel/users/',
+                    roles=('owner', 'moderator', 'support'),
+                )
+            except Exception:
+                logger.exception('Failed to notify on strike 1 profanity')
+            return True, {
+                'banned': False,
+                'is_banned': False,
+                'muted': True,
+                'strike_count': 1,
+                'mute_minutes': 30,
+                'muted_until': until.isoformat(),
+                'remaining_seconds': 1800,
+                'code': 'CHAT_PROFANITY_WARN_MUTE',
+                'error': warn_msg,
+            }
+
+        if strike_count == 2:
+            warn_msg = (
+                'تحذير أخير (2/3): تم منع وصول رسالتك لاحتوائها على لفظ غير لائق، '
+                'وتم قفل الشات عليك لمدة 3 ساعات. المخالفة القادمة ستؤدي إلى حظر حسابك وجهازك نهائياً.'
+            )
+            try:
+                notify_user(user, 'تحذير أخير في الشات (2/3)', warn_msg)
+                notify_platform_admins(
+                    f'إنذار ثانٍ وقفل شات 3 ساعات ({source_label})',
+                    f'تم منع رسالة مسيئة ثانية من الطالب {display} في {source_label} وقفل الشات عنه 3 ساعات.',
+                    link='/admin-panel/users/',
+                    roles=('owner', 'moderator', 'support'),
+                )
+            except Exception:
+                logger.exception('Failed to notify on strike 2 profanity')
+            return True, {
+                'banned': False,
+                'is_banned': False,
+                'muted': True,
+                'strike_count': 2,
+                'mute_minutes': 180,
+                'muted_until': until.isoformat(),
+                'remaining_seconds': 10800,
+                'code': 'CHAT_PROFANITY_WARN_MUTE',
+                'error': warn_msg,
+            }
+
         from api_v1.device_security_service import get_or_create_web_installation_id
         from api_v1.security_engine import enforce_security_ban
-        from core.notifications_service import notify_platform_admins
 
         inst_id = ''
         if request is not None:
@@ -484,35 +619,38 @@ def handle_chat_profanity_violation(request, user, text: str, source_label: str 
                 except Exception:
                     inst_id = ''
 
-        reason = f'حظر فوري تلقائي لإرسال ألفاظ غير لائقة في {source_label}.'
+        reason = f'حظر نهائي لتكرار إرسال ألفاظ غير لائقة ({strike_count} مخالفات) في {source_label}.'
         enforce_security_ban(
-            user=user,
+            user=locked_user,
             installation_id=inst_id,
             mode='device_and_user',
             block_type='permanent',
             reason=reason,
             request=request,
         )
+        user.is_banned = True
         try:
-            display = user.get_full_name() or user.email or user.username
             notify_platform_admins(
-                f'حظر تلقائي لطالب بسبب ألفاظ غير لائقة ({source_label})',
-                f'تم حظر الطالب {display} وجهازه فورياً بسبب استخدام لفظ مسيء في {source_label}.',
+                f'حظر نهائي لطالب بعد المخالفة الثالثة ({source_label})',
+                f'تم حظر الطالب {display} وجهازه نهائياً بعد تكرار إرسال ألفاظ مسيئة ({strike_count} مرات) في {source_label}.',
                 link='/admin-panel/security/',
                 roles=('owner', 'moderator', 'support'),
             )
         except Exception:
-            logger.exception('Failed to notify admins about profanity ban')
+            logger.exception('Failed to notify admins about strike 3 profanity ban')
 
         return True, {
             'banned': True,
             'is_banned': True,
+            'muted': False,
+            'strike_count': strike_count,
             'code': 'DEVICE_BLOCKED',
-            'error': 'تم حظر حسابك وجهازك نهائياً وبشكل فوري بسبب إرسال ألفاظ غير لائقة.',
+            'error': 'تم حظر حسابك وجهازك نهائياً بسبب تكرار إرسال ألفاظ غير لائقة (المخالفة الثالثة).',
         }
 
     return True, {
         'banned': False,
+        'muted': False,
         'code': 'PROFANITY_BLOCKED',
         'error': 'غير مسموح بإرسال ألفاظ مسيئة أو غير لائقة.',
     }

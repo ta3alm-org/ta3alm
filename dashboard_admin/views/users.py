@@ -266,6 +266,22 @@ def user_action(request):
                 return ajax_success(msg, data=extra_data)
             messages.success(request, msg)
 
+    elif action == 'reset_chat_mute':
+        target.chat_violation_count = 0
+        target.chat_muted_until = None
+        target.save(update_fields=['chat_violation_count', 'chat_muted_until'])
+        AuditLog.log(
+            request,
+            AuditLog.ACTION_EDIT_USER,
+            target_label=f"تصفير مخالفات وفك كتم الشات: {target.get_full_name() or target.email}",
+            target_id=target.id,
+        )
+        msg = f"تم فك كتم الشات وتصفير المخالفات عن {target.get_full_name() or target.email}."
+        if is_ajax_request(request):
+            extra_data.update({'chat_violation_count': 0, 'is_chat_muted': False})
+            return ajax_success(msg, data=extra_data)
+        messages.success(request, msg)
+
     else:
         if is_ajax_request(request):
             return ajax_error("إجراء غير معروف.", status=400)

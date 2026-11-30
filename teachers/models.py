@@ -485,3 +485,17 @@ class GroupChatMessage(models.Model):
 
     def __str__(self):
         return f"GroupChat#{self.id} (G{self.group_id} U{self.sender_id})"
+
+    def save(self, *args, **kwargs):
+        if self._state.adding:
+            sender = getattr(self, 'sender', None)
+            is_admin_sender = bool(
+                sender is not None
+                and (getattr(sender, 'is_superuser', False) or getattr(sender, 'role', '') == 'admin')
+            )
+            if not is_admin_sender:
+                from django.core.exceptions import ValidationError
+                from core.profanity_filter import detect_profanity
+                if detect_profanity(self.body or '').detected:
+                    raise ValidationError('تم منع حفظ الرسالة لاحتوائها على ألفاظ غير لائقة.')
+        super().save(*args, **kwargs)

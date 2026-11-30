@@ -371,12 +371,24 @@ class SupportChatAPIView(APIView):
             recent.reverse()
             messages_data = [serialize_support_message(m) for m in recent]
 
+        from core.profanity_filter import check_chat_mute_status
+        is_muted, mute_payload = check_chat_mute_status(request.user)
         return Response({
             'thread': serialize_support_thread(thread, include_user=False),
+            'is_muted': is_muted,
+            'muted_until': (mute_payload or {}).get('muted_until', ''),
+            'mute_remaining_seconds': (mute_payload or {}).get('remaining_seconds', 0),
+            'mute_message': (mute_payload or {}).get('error', ''),
+            'chat_violation_count': int(getattr(request.user, 'chat_violation_count', 0) or 0),
             'messages': messages_data,
         })
 
     def post(self, request):
+        from core.profanity_filter import check_chat_mute_status, handle_chat_profanity_violation
+        is_muted, mute_payload = check_chat_mute_status(request.user)
+        if is_muted:
+            return Response(mute_payload, status=status.HTTP_403_FORBIDDEN)
+
         body = str(request.data.get('body') or request.data.get('message') or '').strip()
         subject = str(request.data.get('subject') or '').strip()[:200]
         if not body:
@@ -387,7 +399,6 @@ class SupportChatAPIView(APIView):
         if len(body) > 4000:
             body = body[:4000]
 
-        from core.profanity_filter import handle_chat_profanity_violation
         violated, violation_payload = handle_chat_profanity_violation(
             request,
             request.user,
@@ -395,7 +406,7 @@ class SupportChatAPIView(APIView):
             source_label='شات الدعم المباشر',
         )
         if violated:
-            if violation_payload and violation_payload.get('banned'):
+            if violation_payload and (violation_payload.get('banned') or violation_payload.get('muted')):
                 return Response(violation_payload, status=status.HTTP_403_FORBIDDEN)
             return Response(
                 {'error': (violation_payload or {}).get('error') or 'محتوى غير لائق.'},
@@ -596,7 +607,12 @@ class SupportChatQuickReplyAPIView(APIView):
         if len(body) > 4000:
             body = body[:4000]
 
-        from core.profanity_filter import handle_chat_profanity_violation
+        from core.profanity_filter import check_chat_mute_status, handle_chat_profanity_violation
+        if not is_admin:
+            is_muted, mute_payload = check_chat_mute_status(user)
+            if is_muted:
+                return Response(mute_payload, status=status.HTTP_403_FORBIDDEN)
+
         violated, violation_payload = handle_chat_profanity_violation(
             request,
             user,
@@ -604,7 +620,7 @@ class SupportChatQuickReplyAPIView(APIView):
             source_label='الرد السريع للدعم',
         )
         if violated:
-            if violation_payload and violation_payload.get('banned'):
+            if violation_payload and (violation_payload.get('banned') or violation_payload.get('muted')):
                 return Response(violation_payload, status=status.HTTP_403_FORBIDDEN)
             return Response(
                 {'error': (violation_payload or {}).get('error') or 'محتوى غير لائق.'},

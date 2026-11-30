@@ -1,13 +1,35 @@
 
 
 const listeners = new Map();
+const scopedCleanups = [];
+let scoping = false;
+
+export function beginPageScope() {
+    scoping = true;
+}
+
+export function endPageScope() {
+    scoping = false;
+    while (scopedCleanups.length > 0) {
+        const unsub = scopedCleanups.pop();
+        try {
+            unsub();
+        } catch (err) {
+            console.warn('[ap:events:cleanup]', err);
+        }
+    }
+}
 
 export function on(eventName, handler) {
     if (!listeners.has(eventName)) {
         listeners.set(eventName, new Set());
     }
     listeners.get(eventName).add(handler);
-    return () => off(eventName, handler);
+    const unsub = () => off(eventName, handler);
+    if (scoping) {
+        scopedCleanups.push(unsub);
+    }
+    return unsub;
 }
 
 export function off(eventName, handler) {

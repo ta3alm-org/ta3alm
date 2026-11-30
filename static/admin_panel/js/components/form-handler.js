@@ -105,8 +105,13 @@ export function initAjaxForms() {
             emit('ap:form:success', { form, submitter, payload });
 
             if (form.dataset.redirectOnSuccess === '1' && payload.data?.redirect_url) {
+                const redirectUrl = payload.data.redirect_url;
                 setTimeout(() => {
-                    window.location.href = payload.data.redirect_url;
+                    if (window.apRouter && typeof window.apRouter.navigate === 'function') {
+                        window.apRouter.navigate(redirectUrl);
+                    } else {
+                        window.location.href = redirectUrl;
+                    }
                 }, 450);
             }
         } catch (err) {

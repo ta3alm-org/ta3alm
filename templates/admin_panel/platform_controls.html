@@ -1,0 +1,406 @@
+{% extends 'admin_panel/base_admin.html' %}
+{% load i18n %}
+
+{% block page_title %}التحكم في الصيانة وأزرار المنصة{% endblock %}
+{% block body_page %}platform-controls{% endblock %}
+{% block nav_platform_controls %}active{% endblock %}
+{% block breadcrumb %}<span class="sep">/</span><span class="current">الصيانة والتحكم بالميزات</span>{% endblock %}
+
+{% block extra_css %}
+<style>
+    .pc-tabs { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 18px; }
+    .pc-tab {
+        display: inline-flex; align-items: center; gap: 8px;
+        padding: 10px 18px; border-radius: 12px; font-weight: 700; font-size: 0.92rem;
+        text-decoration: none; border: 1px solid var(--ap-border, #e5e7eb);
+        background: var(--ap-surface, #fff); color: var(--ap-text, #1f2937);
+        transition: all .18s ease;
+    }
+    .pc-tab.is-active {
+        background: #800000; color: #FFD700; border-color: #800000;
+        box-shadow: 0 6px 16px rgba(128, 0, 0, .2);
+    }
+    .pc-role-pills { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
+    .pc-role-pill {
+        display: inline-flex; align-items: center; gap: 6px; padding: 6px 14px;
+        border-radius: 999px; font-size: 0.85rem; font-weight: 700; text-decoration: none;
+        border: 1px solid var(--ap-border, #d1d5db); background: #fff; color: #374151;
+    }
+    .pc-role-pill.is-active { background: #1f2937; color: #fff; border-color: #1f2937; }
+    .pc-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(310px, 1fr)); gap: 14px; }
+    .pc-item-card {
+        border: 1px solid var(--ap-border, #e5e7eb); border-radius: 14px; padding: 14px;
+        background: var(--ap-surface, #fff); display: flex; flex-direction: column; gap: 10px;
+    }
+    .pc-item-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+    .pc-item-title { font-weight: 800; font-size: 0.94rem; color: #111827; }
+    .pc-item-sub { font-size: 0.78rem; color: #6b7280; }
+    .pc-checks { display: flex; flex-wrap: wrap; gap: 10px; }
+    .pc-check-lbl {
+        display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px;
+        border-radius: 8px; background: #f3f4f6; font-size: 0.8rem; font-weight: 700; cursor: pointer;
+    }
+    .pc-switch {
+        position: relative; display: inline-flex; align-items: center; gap: 8px; cursor: pointer;
+        font-weight: 700; font-size: 0.84rem;
+    }
+    .pc-switch input { width: 18px; height: 18px; accent-color: #800000; cursor: pointer; }
+    .pc-feat-row {
+        display: flex; justify-content: space-between; align-items: center; gap: 12px;
+        padding: 10px 12px; border-radius: 10px; border: 1px solid #eef0f4; background: #fafafa;
+    }
+    .pc-user-results { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+    .pc-user-chip {
+        display: inline-flex; align-items: center; gap: 8px; padding: 8px 12px;
+        border-radius: 10px; border: 1px solid #d1d5db; background: #fff;
+        color: #111827; text-decoration: none; font-size: 0.84rem; font-weight: 700;
+    }
+    .pc-user-chip:hover { border-color: #800000; background: #fff5f5; }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="ap-page-header">
+    <div>
+        <h1 class="ap-page-title"><i class="bi bi-toggles"></i> التحكم الكامل في الصيانة وأزرار المنصة</h1>
+        <p class="ap-page-subtitle">تشغيل/إيقاف وضع الصيانة على مستوى المنصة أو أقسام محددة ولأنواع مستخدمين محددة، وإظهار/إخفاء أي زر أو ميزة لكل فئة أو مستخدم.</p>
+    </div>
+</div>
+
+<div class="pc-tabs">
+    <a href="?tab=maintenance" class="pc-tab {% if active_tab == 'maintenance' %}is-active{% endif %}">
+        <i class="bi bi-cone-striped"></i> وضع الصيانة (عام + أقسام)
+    </a>
+    <a href="?tab=features&scope={{ active_scope }}" class="pc-tab {% if active_tab == 'features' %}is-active{% endif %}">
+        <i class="bi bi-ui-checks-grid"></i> أزرار وميزات المنصة (عام + لكل فئة)
+    </a>
+    <a href="?tab=users{% if target_user %}&user_id={{ target_user.id }}{% endif %}" class="pc-tab {% if active_tab == 'users' %}is-active{% endif %}">
+        <i class="bi bi-person-gear"></i> تخصيص مستخدم محدد وفك كتم الشات
+    </a>
+</div>
+
+{% if active_tab == 'maintenance' %}
+<form method="POST" action="{% url 'admin_panel:platform_controls' %}">
+    {% csrf_token %}
+    <input type="hidden" name="action" value="save_maintenance">
+    <input type="hidden" name="tab" value="maintenance">
+
+    <div class="ap-card ap-mb-4">
+        <div class="ap-card-head">
+            <h2 class="ap-card-title"><i class="bi bi-globe2"></i> وضع الصيانة العام للمنصة</h2>
+        </div>
+        <div class="ap-card-body">
+            <div style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:14px; margin-bottom:14px;">
+                <label class="pc-switch">
+                    <input type="checkbox" name="global_enabled" value="1" {% if snapshot.maintenance.global_enabled %}checked{% endif %}>
+                    <span>تفعيل وضع الصيانة العام (يُطبق فقط على الأنواع المحددة أدناه — الإدارة مستثناة دائماً)</span>
+                </label>
+            </div>
+            <div style="margin-bottom:14px;">
+                <div class="pc-item-sub" style="margin-bottom:6px; font-weight:700;">أنواع المستخدمين المشمولين بالصيانة العامة:</div>
+                <div class="pc-checks">
+                    {% for r in role_choices %}
+                    <label class="pc-check-lbl">
+                        <input type="checkbox" name="global_roles" value="{{ r.key }}" {% if r.key in snapshot.maintenance.global_roles %}checked{% endif %}>
+                        <span>{{ r.label_ar }}</span>
+                    </label>
+                    {% endfor %}
+                </div>
+            </div>
+            <div class="ap-field">
+                <label class="ap-label">رسالة الصيانة العامة التي تظهر للمستخدم</label>
+                <input type="text" name="global_message" class="ap-input" value="{{ snapshot.maintenance.global_message }}">
+            </div>
+        </div>
+    </div>
+
+    <div class="ap-card ap-mb-4">
+        <div class="ap-card-head">
+            <h2 class="ap-card-title"><i class="bi bi-grid-3x3-gap"></i> وضع الصيانة لأقسام محددة في المنصة</h2>
+        </div>
+        <div class="ap-card-body">
+            <div class="pc-grid">
+                {% for sec in sections_rows %}
+                <div class="pc-item-card">
+                    <div class="pc-item-head">
+                        <div>
+                            <div class="pc-item-title">{{ sec.label_ar }}</div>
+                            <div class="pc-item-sub">{{ sec.description_ar }}</div>
+                        </div>
+                        <label class="pc-switch">
+                            <input type="checkbox" name="sec_{{ sec.key }}_enabled" value="1" {% if sec.enabled %}checked{% endif %}>
+                            <span>صيانة</span>
+                        </label>
+                    </div>
+                    <div>
+                        <div class="pc-item-sub" style="margin-bottom:4px; font-weight:700;">يطبق على:</div>
+                        <div class="pc-checks">
+                            {% for r in role_choices %}
+                            <label class="pc-check-lbl">
+                                <input type="checkbox" name="sec_{{ sec.key }}_roles" value="{{ r.key }}" {% if r.key in sec.roles %}checked{% endif %}>
+                                <span>{{ r.label_ar }}</span>
+                            </label>
+                            {% endfor %}
+                        </div>
+                    </div>
+                    <input type="text" name="sec_{{ sec.key }}_message" class="ap-input ap-input-sm" value="{{ sec.message }}" placeholder="رسالة الصيانة الخاصة بهذا القسم">
+                </div>
+                {% endfor %}
+            </div>
+        </div>
+    </div>
+
+    <div style="display:flex; justify-content:flex-end;">
+        <button type="submit" class="ap-btn ap-btn-primary">
+            <i class="bi bi-check2-circle"></i> حفظ جميع إعدادات الصيانة
+        </button>
+    </div>
+</form>
+
+{% elif active_tab == 'features' %}
+<div class="pc-role-pills">
+    <a href="?tab=features&scope=global" class="pc-role-pill {% if active_scope == 'global' %}is-active{% endif %}">الإعداد العام (الكل)</a>
+    {% for r in role_choices %}
+    <a href="?tab=features&scope={{ r.key }}" class="pc-role-pill {% if active_scope == r.key %}is-active{% endif %}">{{ r.label_ar }}</a>
+    {% endfor %}
+</div>
+
+<form method="POST" action="{% url 'admin_panel:platform_controls' %}">
+    {% csrf_token %}
+    <input type="hidden" name="action" value="save_features">
+    <input type="hidden" name="tab" value="features">
+    <input type="hidden" name="scope" value="{{ active_scope }}">
+
+    {% for grp_name, feats in feature_groups.items %}
+    <div class="ap-card ap-mb-4">
+        <div class="ap-card-head">
+            <h2 class="ap-card-title">{{ grp_name }}</h2>
+        </div>
+        <div class="ap-card-body">
+            <div class="pc-grid">
+                {% for f in feats %}
+                <div class="pc-feat-row">
+                    <div>
+                        <div class="pc-item-title">{{ f.label_ar }}</div>
+                        <div class="pc-item-sub"><code>{{ f.key }}</code></div>
+                    </div>
+                    {% if active_scope == 'global' %}
+                    <label class="pc-switch">
+                        <input type="checkbox" name="feat_{{ f.key }}" value="1" {% if f.scope_val %}checked{% endif %}>
+                        <span>مفعّل</span>
+                    </label>
+                    {% else %}
+                    <select name="feat_{{ f.key }}" class="ap-select ap-select-sm" style="width:auto; min-width:155px;">
+                        <option value="inherit" {% if f.scope_val == 'inherit' %}selected{% endif %}>
+                            وراثة ({% if f.global_val %}مفعّل{% else %}مغلق{% endif %})
+                        </option>
+                        <option value="on" {% if f.scope_val == 'on' %}selected{% endif %}>إجبار التفعيل (ON)</option>
+                        <option value="off" {% if f.scope_val == 'off' %}selected{% endif %}>إيقاف وإخفاء (OFF)</option>
+                    </select>
+                    {% endif %}
+                </div>
+                {% endfor %}
+            </div>
+        </div>
+    </div>
+    {% endfor %}
+
+    <div style="display:flex; justify-content:flex-end;">
+        <button type="submit" class="ap-btn ap-btn-primary">
+            <i class="bi bi-check2-circle"></i> حفظ حالة الأزرار والميزات
+        </button>
+    </div>
+</form>
+
+{% elif active_tab == 'users' %}
+<div class="ap-card ap-mb-4">
+    <div class="ap-card-head">
+        <h2 class="ap-card-title"><i class="bi bi-search"></i> اختيار مستخدم للتخصيص الفردي أو فك كتم الشات</h2>
+    </div>
+    <div class="ap-card-body">
+        <div style="display:flex; flex-wrap:wrap; gap:10px; align-items:center;">
+            <input type="text" id="pcUserSearchInput" class="ap-input ap-input-sm" style="max-width:420px;"
+                   placeholder="ابحث بالاسم أو البريد أو الهاتف أو الكود (مثل S12345)..." autocomplete="off">
+            <button type="button" id="pcUserSearchBtn" class="ap-btn ap-btn-sm ap-btn-secondary">
+                <i class="bi bi-search"></i> بحث
+            </button>
+        </div>
+        <div id="pcUserResults" class="pc-user-results"></div>
+
+        {% if recent_overrides %}
+        <div style="margin-top:14px;">
+            <div class="pc-item-sub" style="margin-bottom:6px; font-weight:700;">مستخدمون لديهم تخصيصات حالية:</div>
+            <div class="pc-user-results">
+                {% for ov in recent_overrides %}
+                <a href="?tab=users&user_id={{ ov.user_id }}" class="pc-user-chip">
+                    <i class="bi bi-person-check"></i>
+                    <span>{{ ov.user.get_full_name|default:ov.user.username }} ({{ ov.user.get_role_display }})</span>
+                </a>
+                {% endfor %}
+            </div>
+        </div>
+        {% endif %}
+    </div>
+</div>
+
+{% if target_user %}
+<div class="ap-card ap-mb-4">
+    <div class="ap-card-head" style="display:flex; justify-content:space-between; flex-wrap:wrap; gap:10px;">
+        <div>
+            <h2 class="ap-card-title">{{ target_user.get_full_name|default:target_user.username }} — ({{ target_user.get_role_display }})</h2>
+            <div class="pc-item-sub">
+                {{ target_user.email }} • {{ target_user.phone|default:"—" }} • الكود: {{ target_user.custom_id|default:"—" }}
+                • مخالفات الشات: <strong>{{ snapshot.user_override.chat_violation_count }}</strong>
+                {% if snapshot.user_override.is_chat_muted %}
+                • <span style="color:#dc2626; font-weight:800;">مكتوم حالياً حتى {{ snapshot.user_override.chat_muted_until }}</span>
+                {% endif %}
+            </div>
+        </div>
+        <div style="display:flex; gap:8px; flex-wrap:wrap;">
+            {% if snapshot.user_override.chat_violation_count > 0 or snapshot.user_override.is_chat_muted %}
+            <form method="POST" action="{% url 'admin_panel:platform_controls' %}">
+                {% csrf_token %}
+                <input type="hidden" name="action" value="reset_chat_mute">
+                <input type="hidden" name="tab" value="users">
+                <input type="hidden" name="user_id" value="{{ target_user.id }}">
+                <button type="submit" class="ap-btn ap-btn-sm ap-btn-secondary">
+                    <i class="bi bi-chat-heart"></i> فك كتم الشات وتصفير المخالفات
+                </button>
+            </form>
+            {% endif %}
+            <form method="POST" action="{% url 'admin_panel:platform_controls' %}">
+                {% csrf_token %}
+                <input type="hidden" name="action" value="clear_user_override">
+                <input type="hidden" name="tab" value="users">
+                <input type="hidden" name="user_id" value="{{ target_user.id }}">
+                <button type="submit" class="ap-btn ap-btn-sm ap-btn-danger">
+                    <i class="bi bi-arrow-counterclockwise"></i> إلغاء كل التخصيصات الفردية
+                </button>
+            </form>
+        </div>
+    </div>
+</div>
+
+<form method="POST" action="{% url 'admin_panel:platform_controls' %}">
+    {% csrf_token %}
+    <input type="hidden" name="action" value="save_user_override">
+    <input type="hidden" name="tab" value="users">
+    <input type="hidden" name="user_id" value="{{ target_user.id }}">
+
+    <div class="ap-card ap-mb-4">
+        <div class="ap-card-head">
+            <h2 class="ap-card-title"><i class="bi bi-cone-striped"></i> تخصيص الصيانة لهذا المستخدم فقط</h2>
+        </div>
+        <div class="ap-card-body">
+            <div class="pc-grid">
+                <div class="pc-feat-row">
+                    <div>
+                        <div class="pc-item-title">وضع الصيانة العام للمنصة</div>
+                        <div class="pc-item-sub">إجبار أو استثناء هذا المستخدم</div>
+                    </div>
+                    <select name="user_sec___global__" class="ap-select ap-select-sm" style="width:auto;">
+                        <option value="inherit" {% if user_global_sec_state == 'inherit' %}selected{% endif %}>وراثة من الفئة/العام</option>
+                        <option value="force" {% if user_global_sec_state == 'force' %}selected{% endif %}>إدخال في الصيانة</option>
+                        <option value="bypass" {% if user_global_sec_state == 'bypass' %}selected{% endif %}>استثناء (السماح بالدخول)</option>
+                    </select>
+                </div>
+                {% for sec in user_section_rows %}
+                <div class="pc-feat-row">
+                    <div>
+                        <div class="pc-item-title">{{ sec.label_ar }}</div>
+                        <div class="pc-item-sub">الحالة الفعلية الآن: {% if sec.effective_blocked %}في الصيانة{% else %}يعمل{% endif %}</div>
+                    </div>
+                    <select name="user_sec_{{ sec.key }}" class="ap-select ap-select-sm" style="width:auto;">
+                        <option value="inherit" {% if sec.override_state == 'inherit' %}selected{% endif %}>وراثة</option>
+                        <option value="force" {% if sec.override_state == 'force' %}selected{% endif %}>إدخال في الصيانة</option>
+                        <option value="bypass" {% if sec.override_state == 'bypass' %}selected{% endif %}>استثناء (يعمل)</option>
+                    </select>
+                </div>
+                {% endfor %}
+            </div>
+        </div>
+    </div>
+
+    {% for grp_name, feats in user_feature_groups.items %}
+    <div class="ap-card ap-mb-4">
+        <div class="ap-card-head">
+            <h2 class="ap-card-title">{{ grp_name }} (تخصيص فردي)</h2>
+        </div>
+        <div class="ap-card-body">
+            <div class="pc-grid">
+                {% for f in feats %}
+                <div class="pc-feat-row">
+                    <div>
+                        <div class="pc-item-title">{{ f.label_ar }}</div>
+                        <div class="pc-item-sub">الفعلي: {% if f.effective %}ظاهر ومفعّل{% else %}مخفي ومعطّل{% endif %}</div>
+                    </div>
+                    <select name="user_feat_{{ f.key }}" class="ap-select ap-select-sm" style="width:auto; min-width:155px;">
+                        <option value="inherit" {% if f.override_state == 'inherit' %}selected{% endif %}>وراثة</option>
+                        <option value="on" {% if f.override_state == 'on' %}selected{% endif %}>تفعيل لهذا المستخدم (ON)</option>
+                        <option value="off" {% if f.override_state == 'off' %}selected{% endif %}>إلغاء وإخفاء (OFF)</option>
+                    </select>
+                </div>
+                {% endfor %}
+            </div>
+        </div>
+    </div>
+    {% endfor %}
+
+    <div class="ap-card ap-mb-4">
+        <div class="ap-card-body">
+            <label class="ap-label">ملاحظات الإدارة حول هذا التخصيص</label>
+            <input type="text" name="notes" class="ap-input" value="{{ snapshot.user_override.notes }}" placeholder="سبب التخصيص أو الإيقاف...">
+        </div>
+    </div>
+
+    <div style="display:flex; justify-content:flex-end;">
+        <button type="submit" class="ap-btn ap-btn-primary">
+            <i class="bi bi-check2-circle"></i> حفظ التخصيص الفردي
+        </button>
+    </div>
+</form>
+{% endif %}
+
+<script>
+(function () {
+    const inp = document.getElementById('pcUserSearchInput');
+    const btn = document.getElementById('pcUserSearchBtn');
+    const out = document.getElementById('pcUserResults');
+    if (!inp || !btn || !out) return;
+
+    async function doSearch() {
+        const q = (inp.value || '').trim();
+        out.innerHTML = '<span style="font-size:0.85rem;color:#6b7280;">جاري البحث...</span>';
+        try {
+            const resp = await fetch('{% url "admin_panel:platform_controls_user_search" %}?q=' + encodeURIComponent(q), {
+                headers: {'X-Requested-With': 'XMLHttpRequest'}
+            });
+            const json = await resp.json();
+            const list = (json && json.data && json.data.users) || [];
+            if (!list.length) {
+                out.innerHTML = '<span style="font-size:0.85rem;color:#6b7280;">لا توجد نتائج مطابقة.</span>';
+                return;
+            }
+            out.innerHTML = list.map(function (u) {
+                const muteTag = u.is_chat_muted ? ' [مكتوم]' : '';
+                const div = document.createElement('div');
+                div.textContent = u.full_name + ' • ' + u.role_display + ' • ' + (u.custom_id || u.email) + muteTag;
+                return '<a class="pc-user-chip" href="?tab=users&user_id=' + encodeURIComponent(u.id) + '">' + div.innerHTML + '</a>';
+            }).join('');
+        } catch (e) {
+            out.innerHTML = '<span style="color:#dc2626;">تعذر تنفيذ البحث.</span>';
+        }
+    }
+
+    btn.addEventListener('click', doSearch);
+    inp.addEventListener('keydown', function (e) {
+        if (e.key === 'Enter') {
+            e.preventDefault();
+            doSearch();
+        }
+    });
+    doSearch();
+})();
+</script>
+{% endif %}
+{% endblock %}

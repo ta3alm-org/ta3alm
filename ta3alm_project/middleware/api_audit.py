@@ -187,6 +187,49 @@ class ApiSecurityAndActivityAuditMiddleware:
             except Exception:
                 pass
 
+        # 2.5) التحقق من وضع الصيانة التفصيلي للأقسام وتفعيل الميزات/الأزرار لكل دور ومستخدم
+        exempt_controls_prefixes = (
+            '/api/v1/admin/',
+            '/api/v1/public/metadata/',
+            '/api/v1/public/app-version/',
+            '/api/v1/public/app-update/',
+            '/api/v1/auth/login/',
+            '/api/v1/auth/logout/',
+            '/api/v1/auth/me/',
+            '/api/v1/auth/refresh/',
+            '/api/v1/security/',
+        )
+        if not any(request.path.startswith(p) for p in exempt_controls_prefixes):
+            try:
+                from core.services.platform_controls import (
+                    evaluate_feature_for_request,
+                    evaluate_maintenance_for_request,
+                )
+                maint_block = evaluate_maintenance_for_request(request, user=resolved_user)
+                if maint_block is not None:
+                    return JsonResponse(
+                        {
+                            'error': maint_block['message'],
+                            'title': maint_block['title'],
+                            'code': maint_block['code'],
+                            'section': maint_block.get('section', ''),
+                        },
+                        status=503,
+                    )
+                feat_block = evaluate_feature_for_request(request, user=resolved_user)
+                if feat_block is not None:
+                    return JsonResponse(
+                        {
+                            'error': feat_block['message'],
+                            'title': feat_block['title'],
+                            'code': feat_block['code'],
+                            'feature': feat_block.get('feature', ''),
+                        },
+                        status=403,
+                    )
+            except Exception:
+                pass
+
         response = self.get_response(request)
 
         # 3) تسجيل كافة الحركات والأفعال المهمة في سجل النشاط السلوكي

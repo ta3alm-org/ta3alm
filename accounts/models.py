@@ -49,6 +49,15 @@ class User(AbstractUser):
         blank=True,
         verbose_name=_('النوع'),
     )
+    chat_violation_count = models.PositiveIntegerField(
+        default=0,
+        verbose_name=_('عدد مخالفات الشات'),
+    )
+    chat_muted_until = models.DateTimeField(
+        null=True,
+        blank=True,
+        verbose_name=_('كتم الشات حتى'),
+    )
 
     class Meta(AbstractUser.Meta):
         pass
@@ -113,6 +122,22 @@ class User(AbstractUser):
         if verification is None:
             return True
         return not verification.is_verified
+
+    def is_chat_muted(self, now=None) -> bool:
+        """هل المستخدم مكتوم مؤقتاً من الإرسال في الشات؟"""
+        if self.is_superuser or self.role == 'admin':
+            return False
+        if not self.chat_muted_until:
+            return False
+        current = now or timezone.now()
+        return self.chat_muted_until > current
+
+    def chat_mute_remaining_seconds(self, now=None) -> int:
+        """عدد الثواني المتبقية على انتهاء كتم الشات."""
+        if not self.is_chat_muted(now=now):
+            return 0
+        current = now or timezone.now()
+        return max(0, int((self.chat_muted_until - current).total_seconds()))
 
 
 class StudentProfile(models.Model):
