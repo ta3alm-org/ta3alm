@@ -17,13 +17,38 @@
         <h1 class="ap-page-title"><i class="bi bi-phone"></i> {{ device.device_name|default:device.model }}</h1>
         <p class="ap-page-subtitle">
             المستخدم: <strong>{{ device.user.get_full_name|default:device.user.username }}</strong> ({{ device.user.email }}) ·
-            معرّف التثبيت: <code class="ap-ltr">{{ device.installation_id }}</code>
+            معرّف التثبيت: <code class="ap-ltr">{{ device.installation_id }}</code> ·
+            المعرّف الموحد: <code class="ap-ltr">{{ device_hardware_id }}</code>
+            {% if is_developer_device %}
+            <span class="ap-badge ap-badge-accent">جهاز تطوير (محصّن)</span>
+            {% endif %}
         </p>
     </div>
     <div class="ap-page-actions">
         <a href="{% url 'admin_panel:security_dashboard' %}" class="ap-btn ap-btn-sm ap-btn-secondary">
             <i class="bi bi-arrow-right"></i> عودة لمركز الأمان
         </a>
+        <form method="POST" action="{% url 'admin_panel:security_admin_action' %}"
+              data-ajax-form data-security-action="1">
+            {% csrf_token %}
+            <input type="hidden" name="action" value="toggle_developer_device">
+            <input type="hidden" name="device_id" value="{{ device.id }}">
+            <input type="hidden" name="hardware_id" value="{{ device_hardware_id }}">
+            <input type="hidden" name="installation_id" value="{{ device.installation_id }}">
+            <input type="hidden" name="enabled" value="{% if is_developer_device %}0{% else %}1{% endif %}">
+            <input type="hidden" name="next" value="{% url 'admin_panel:security_device_detail' device.id %}">
+            <button type="submit" class="ap-btn ap-btn-sm {% if is_developer_device %}ap-btn-secondary{% else %}ap-btn-primary{% endif %}">
+                {% if is_developer_device %}إزالة جهاز التطوير{% else %}تعيين كجهاز تطوير{% endif %}
+            </button>
+        </form>
+        <form method="POST" action="{% url 'admin_panel:security_admin_action' %}"
+              data-ajax-form data-security-action="1">
+            {% csrf_token %}
+            <input type="hidden" name="action" value="reset_risk_and_bury">
+            <input type="hidden" name="device_id" value="{{ device.id }}">
+            <input type="hidden" name="next" value="{% url 'admin_panel:security_device_detail' device.id %}">
+            <button type="submit" class="ap-btn ap-btn-sm ap-btn-secondary">تصفير الخطورة ودفن السجلات</button>
+        </form>
         <form method="POST" action="{% url 'admin_panel:security_admin_action' %}" id="deviceDetailBlockForm"
               data-ajax-form data-security-action="1">
             {% csrf_token %}
@@ -130,15 +155,37 @@
 
 <div class="ap-grid-2">
     <div class="ap-card">
-        <div class="ap-card-header"><h2 class="ap-card-title"><i class="bi bi-shield-exclamation"></i> الأحداث الأمنية للجهاز</h2></div>
+        <div class="ap-card-header" style="display:flex; justify-content:space-between; align-items:center;">
+            <h2 class="ap-card-title"><i class="bi bi-shield-exclamation"></i> الأحداث الأمنية للجهاز</h2>
+            {% if buried_events_count %}
+            <a href="?{% if not show_buried %}show_buried=1{% endif %}" class="ap-btn ap-btn-sm ap-btn-secondary">
+                {% if show_buried %}إخفاء السجلات المدفونة{% else %}عرض المدفونة ({{ buried_events_count }}){% endif %}
+            </a>
+            {% endif %}
+        </div>
         <div class="ap-card-body-flush">
             {% for ev in events %}
-            <div class="ap-timeline-item">
-                <div class="ap-timeline-dot is-warning"></div>
-                <div>
-                    <div class="ap-strong ap-sm">{{ ev.event_type }} <span class="ap-badge ap-badge-neutral">{{ ev.severity }}</span></div>
-                    <div class="ap-xs ap-muted ap-mt-1">{{ ev.action_taken }} · IP: {{ ev.ip_address|default:"-" }} · {{ ev.created_at|date:"Y-m-d H:i" }}</div>
+            <div class="ap-timeline-item" style="display:flex; justify-content:space-between; align-items:flex-start; gap:8px;">
+                <div style="display:flex; gap:10px;">
+                    <div class="ap-timeline-dot is-warning"></div>
+                    <div>
+                        <div class="ap-strong ap-sm">
+                            {{ ev.event_type }}
+                            <span class="ap-badge ap-badge-neutral">{{ ev.severity }}</span>
+                            {% if ev.details.buried %}<span class="ap-badge ap-badge-info">مدفون</span>{% endif %}
+                        </div>
+                        <div class="ap-xs ap-muted ap-mt-1">{{ ev.action_taken }} · IP: {{ ev.ip_address|default:"-" }} · {{ ev.created_at|date:"Y-m-d H:i" }}</div>
+                    </div>
                 </div>
+                {% if not ev.details.buried %}
+                <form method="POST" action="{% url 'admin_panel:security_admin_action' %}" data-ajax-form data-security-action="1">
+                    {% csrf_token %}
+                    <input type="hidden" name="action" value="bury_event">
+                    <input type="hidden" name="event_id" value="{{ ev.id }}">
+                    <input type="hidden" name="next" value="{% url 'admin_panel:security_device_detail' device.id %}">
+                    <button type="submit" class="ap-btn ap-btn-sm ap-btn-warning">تغاضي ودفن</button>
+                </form>
+                {% endif %}
             </div>
             {% empty %}
             <div class="ap-empty" style="padding:24px;"><p class="ap-empty-title">لا توجد أحداث أمنية</p></div>

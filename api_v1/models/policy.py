@@ -124,6 +124,48 @@ class SecurityPolicyConfig(models.Model):
         self.last_ai_audit_summary = raw
         return current
 
+    @property
+    def developer_devices(self) -> list[str]:
+        raw_list = self._boot_guard_flags().get('developer_devices')
+        if not isinstance(raw_list, list):
+            return []
+        cleaned: list[str] = []
+        seen: set[str] = set()
+        for item in raw_list:
+            tok = str(item or '').strip()
+            if tok and tok.upper() not in seen:
+                seen.add(tok.upper())
+                cleaned.append(tok)
+        return cleaned
+
+    def is_developer_device(self, *identifiers: str) -> bool:
+        dev_set = {x.upper() for x in self.developer_devices}
+        if not dev_set:
+            return False
+        for ident in identifiers:
+            tok = str(ident or '').strip().upper()
+            if tok and tok in dev_set:
+                return True
+        return False
+
+    def set_developer_device(self, identifier: str, enabled: bool = True) -> list[str]:
+        tok = str(identifier or '').strip()
+        if not tok:
+            return self.developer_devices
+        raw = dict(self.last_ai_audit_summary) if isinstance(self.last_ai_audit_summary, dict) else {}
+        flags = dict(raw.get('boot_guard_flags')) if isinstance(raw.get('boot_guard_flags'), dict) else {}
+        current = self.developer_devices
+        tok_upper = tok.upper()
+        if enabled:
+            if not any(x.upper() == tok_upper for x in current):
+                current.append(tok_upper if tok_upper.startswith('DEV-') else tok)
+        else:
+            current = [x for x in current if x.upper() != tok_upper]
+        flags['developer_devices'] = current
+        raw['boot_guard_flags'] = flags
+        self.last_ai_audit_summary = raw
+        return current
+
     def set_boot_guard_flags(
         self,
         *,

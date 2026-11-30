@@ -704,5 +704,242 @@ class NewFeaturesTestSuite(TestCase):
         self.assertEqual(web_admin.get('/ar/admin-panel/platform-controls/?tab=features&scope=student').status_code, 200)
         self.assertEqual(web_admin.get(f'/ar/admin-panel/platform-controls/?tab=users&user_id={self.student_user.id}').status_code, 200)
 
+    def test_maintenance_login_isolation_and_wallet_section_reset(self):
+        self.student_user.set_password('Pass@123456')
+        self.student_user.save(update_fields=['password'])
+        self.teacher_user.set_password('Pass@123456')
+        self.teacher_user.save(update_fields=['password'])
+
+        teacher_hdr = self._auth_header(self.teacher_user)
+        student_hdr = self._auth_header(self.student_user)
+
+        # Bug 1: صيانة للطلاب فقط (حتى مع اختيار guest) لا تمنع المعلم من شاشة الدخول أو تسجيل الدخول، وتمنع الطالب فقط عند الدخول
+        save_maintenance_settings(
+            global_enabled=True,
+            global_roles=['student', 'guest'],
+            global_message='صيانة مخصصة للطلاب فقط',
+            sections_payload={},
+        )
+        r_meta_guest = self.client.get('/api/v1/public/metadata/')
+        self.assertTrue(r_meta_guest.data['boot_gate']['boot_allowed'])
+
+        r_login_teacher = self.client.post(
+            '/api/v1/auth/login/',
+            {'identifier': self.teacher_user.email, 'password': 'Pass@123456'},
+            format='json',
+        )
+        self.assertEqual(r_login_teacher.status_code, 200)
+
+        r_login_student = self.client.post(
+            '/api/v1/auth/login/',
+            {'identifier': self.student_user.email, 'password': 'Pass@123456'},
+            format='json',
+        )
+        self.assertEqual(r_login_student.status_code, 503)
+        self.assertEqual(r_login_student.json().get('code'), 'MAINTENANCE_MODE')
+
+        # Bug 2 & 3: تفعيل صيانة المحفظة فقط لا يوقف المنصة بالكامل، وعند إيقافها تعود فوراً للعمل
+        save_maintenance_settings(
+            global_enabled=False,
+            global_roles=[],
+            global_message='صيانة عامة',
+            sections_payload={
+                'teacher_wallet': {
+                    'enabled': True,
+                    'roles': ['teacher'],
+                    'message': 'المحفظة تحت الصيانة',
+                }
+            },
+        )
+        r_wallet_blocked = self.client.get('/api/v1/teacher/wallet/', **teacher_hdr)
+        self.assertEqual(r_wallet_blocked.status_code, 503)
+        self.assertEqual(r_wallet_blocked.json().get('code'), 'SECTION_MAINTENANCE')
+        self.assertEqual(self.client.get('/api/v1/teacher/dashboard/', **teacher_hdr).status_code, 200)
+        self.assertEqual(self.client.get('/api/v1/student/dashboard/', **student_hdr).status_code, 200)
+
+        save_maintenance_settings(
+            global_enabled=False,
+            global_roles=[],
+            global_message='صيانة عامة',
+            sections_payload={
+                'teacher_wallet': {
+                    'enabled': False,
+                    'roles': ['teacher'],
+                    'message': '',
+                }
+            },
+        )
+        self.assertEqual(self.client.get('/api/v1/teacher/wallet/', **teacher_hdr).status_code, 200)
+
+    def test_developer_device_immunity_and_bury_logs_reset_risk(self):
+        from api_v1.models import (
+            DeviceActivity,
+            DeviceBlock,
+            DeviceSecurityEvent,
+            DeviceTrustStatus,
+            RegisteredDevice,
+            SecurityPolicyConfig,
+            UserSecurityProfile,
+        )
+        from api_v1.device_security_service import (
+            block_device_admin,
+            evaluate_boot_security_gate,
+            get_device_hardware_id,
+        )
+        from api_v1.security_engine import (
+            bury_security_event,
+            compute_behavioral_risk,
+            enforce_security_ban,
+            reset_risk_and_bury_logs,
+        )
+
+        dev_device = RegisteredDevice.objects.create(
+            user=self.teacher_user,
+            installation_id='dev-inst-001',
+            device_name='Pixel Dev',
+            manufacturer='Google',
+            model='Pixel 8',
+            os_name='Android',
+            cpu_arch='arm64-v8a',
+            gpu_renderer='Mali-G715',
+            trust_status=DeviceTrustStatus.TRUSTED,
+        )
+        other_device = RegisteredDevice.objects.create(
+            user=self.teacher_user,
+            installation_id='regular-inst-002',
+            device_name='Other Phone',
+            manufacturer='Samsung',
+            model='A54',
+            os_name='Android',
+            cpu_arch='arm64-v8a',
+            gpu_renderer='Mali-G68',
+            trust_status=DeviceTrustStatus.TRUSTED,
+        )
+        dev_hw_id = get_device_hardware_id(dev_device)
+
+        policy = SecurityPolicyConfig.load()
+        policy.set_developer_device(dev_hw_id, enabled=True)
+        policy.save()
+
+        # 1) منع حظر جهاز التطوير يدوياً أو آلياً، بينما الجهاز الآخر لنفس الحساب يمكن حظره (الحماية للجهاز لا للحساب)
+        with self.assertRaises(ValueError):
+            block_device_admin(
+                device=dev_device,
+                installation_id=dev_device.installation_id,
+                hardware_id=dev_hw_id,
+                admin_user=self.admin_user,
+                reason='اختبار',
+            )
+
+        ban_res = enforce_security_ban(
+            user=self.teacher_user,
+            mode='device_only',
+            reason='اختبار الحماية',
+            actor=self.admin_user,
+        )
+        self.assertTrue(ban_res['enforced'])
+        dev_device.refresh_from_db()
+        other_device.refresh_from_db()
+        self.assertNotEqual(dev_device.trust_status, DeviceTrustStatus.BLOCKED)
+        self.assertEqual(other_device.trust_status, DeviceTrustStatus.BLOCKED)
+        self.assertFalse(
+            DeviceBlock.objects.filter(installation_id=dev_device.installation_id, is_active=True).exists()
+        )
+
+        # بوابة الإقلاع تسمح لجهاز التطوير حتى مع إشارات ADB/VPN
+        rf = self.client.request if False else None
+        from django.test import RequestFactory
+        req = RequestFactory().get(
+            '/api/v1/public/metadata/',
+            HTTP_X_INSTALLATION_ID=dev_device.installation_id,
+            HTTP_X_HARDWARE_ID=dev_hw_id,
+        )
+        gate = evaluate_boot_security_gate(
+            req,
+            client_signals={'vpn_interface_active': True, 'adb_enabled': True, 'developer_options_enabled': True},
+        )
+        self.assertTrue(gate['boot_allowed'])
+        self.assertTrue(gate['is_developer_device'])
+
+        # 2) دفن السجلات وتصفير نسبة الخطورة دون حذف السجلات من قاعدة البيانات
+        ev1 = DeviceSecurityEvent.objects.create(
+            user=self.student_user,
+            device=other_device,
+            installation_id=other_device.installation_id,
+            event_type='proxy_mitm_detected',
+            severity='critical',
+            risk_score=95,
+            investigation_status='open',
+            action_taken='blocked_request',
+        )
+        ev2 = DeviceSecurityEvent.objects.create(
+            user=self.student_user,
+            device=other_device,
+            installation_id=other_device.installation_id,
+            event_type='account_sharing_suspected',
+            severity='high',
+            risk_score=70,
+            investigation_status='open',
+            action_taken='monitored',
+        )
+        for _ in range(5):
+            DeviceActivity.objects.create(
+                user=self.student_user,
+                device=other_device,
+                activity_type='login_failed',
+            )
+
+        prof, _ = UserSecurityProfile.objects.get_or_create(user=self.student_user)
+        prof.proxy_tamper_strikes = 2
+        prof.sharing_strikes = 2
+        prof.total_failed_logins = 5
+        prof.save()
+
+        before = compute_behavioral_risk(self.student_user)
+        self.assertGreater(before['score'], 0)
+
+        # تغاضي ودفن سجل واحد
+        bury_res = bury_security_event(ev1, admin_user=self.admin_user, reason='إنذار اختباري')
+        self.assertTrue(bury_res['buried'])
+        ev1.refresh_from_db()
+        self.assertTrue(ev1.details.get('buried'))
+        self.assertEqual(ev1.investigation_status, 'false_positive')
+
+        # تصفير نسبة الخطورة ودفن باقي السجلات دون حذف
+        reset_res = reset_risk_and_bury_logs(user=self.student_user, admin_user=self.admin_user, reason='تصفير شامل')
+        self.assertEqual(reset_res['buried_events_count'], 1)
+        self.assertEqual(DeviceSecurityEvent.objects.filter(user=self.student_user).count(), 2)
+        ev2.refresh_from_db()
+        self.assertTrue(ev2.details.get('buried'))
+
+        prof.refresh_from_db()
+        self.assertEqual(prof.behavior_risk_score, 0)
+        self.assertEqual(prof.behavior_risk_level, 'low')
+
+        # إعادة حساب المخاطر يجب أن تبقى 0 لأن السجلات القديمة مدفونة قبل نقطة التصفير
+        recomputed = compute_behavioral_risk(self.student_user)
+        self.assertEqual(recomputed['score'], 0)
+        self.assertEqual(recomputed['level'], 'low')
+
+        # التحقق من عرض لوحة الإدارة لفلتر السجلات المدفونة وإجراءات API
+        admin_hdr = self._auth_header(self.admin_user)
+        r_buried = self.client.get('/api/v1/security/admin/actions/?event_scope=buried', **admin_hdr)
+        self.assertEqual(r_buried.status_code, 200)
+        self.assertGreaterEqual(r_buried.data['metrics']['buried_events_count'], 2)
+
+        r_dev_toggle = self.client.post(
+            '/api/v1/security/admin/actions/',
+            {'action': 'toggle_developer_device', 'hardware_id': dev_hw_id, 'enabled': True},
+            format='json',
+            **admin_hdr,
+        )
+        self.assertEqual(r_dev_toggle.status_code, 200)
+        self.assertIn(dev_hw_id, r_dev_toggle.data['developer_devices'])
+
+        web_admin = Client()
+        web_admin.force_login(self.admin_user)
+        self.assertEqual(web_admin.get('/ar/admin-panel/security/?event_scope=buried').status_code, 200)
+        self.assertEqual(web_admin.get(f'/ar/admin-panel/security/devices/{dev_device.id}/').status_code, 200)
+
 
 

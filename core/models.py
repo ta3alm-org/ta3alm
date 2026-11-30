@@ -202,7 +202,7 @@ class SiteSetting(models.Model):
         if not isinstance(self.feature_flags_config, dict):
             self.feature_flags_config = {}
         super().save(*args, **kwargs)
-        cache.set(self.CACHE_KEY, self, timeout=60)
+        cache.set(self.CACHE_KEY, self, timeout=2)
 
     @classmethod
     def load(cls):
@@ -211,7 +211,7 @@ class SiteSetting(models.Model):
         if cached is not None:
             return cached
         obj, _ = cls.objects.get_or_create(pk=1)
-        cache.set(cls.CACHE_KEY, obj, timeout=60)
+        cache.set(cls.CACHE_KEY, obj, timeout=2)
         return obj
 
 

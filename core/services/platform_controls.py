@@ -254,7 +254,7 @@ def get_user_access_override(user) -> UserAccessOverride | None:
 def _normalize_maintenance_config(site_settings: SiteSetting) -> dict[str, Any]:
     raw = site_settings.maintenance_config if isinstance(site_settings.maintenance_config, dict) else {}
     global_roles_raw = raw.get('global_roles')
-    if isinstance(global_roles_raw, list) and global_roles_raw:
+    if isinstance(global_roles_raw, list):
         global_roles = [r for r in global_roles_raw if r in ALL_ROLE_KEYS]
     else:
         global_roles = list(ALL_ROLE_KEYS)
@@ -285,10 +285,17 @@ def _normalize_maintenance_config(site_settings: SiteSetting) -> dict[str, Any]:
 
     return {
         'global_enabled': bool(site_settings.is_maintenance_mode),
-        'global_roles': global_roles or list(ALL_ROLE_KEYS),
+        'global_roles': global_roles,
         'global_message': global_msg,
         'sections': sections,
     }
+
+
+def is_global_maintenance_blocking_all_auth_roles(mcfg: dict[str, Any]) -> bool:
+    if not mcfg.get('global_enabled'):
+        return False
+    roles_set = set(mcfg.get('global_roles') or [])
+    return {'student', 'teacher', 'assistant'}.issubset(roles_set)
 
 
 def _normalize_feature_config(site_settings: SiteSetting) -> dict[str, Any]:
@@ -354,7 +361,10 @@ def get_effective_maintenance_for_user(user) -> dict[str, Any]:
 
     global_blocked = False
     if mcfg['global_enabled'] and role_key in mcfg['global_roles']:
-        global_blocked = True
+        if role_key == 'guest':
+            global_blocked = is_global_maintenance_blocking_all_auth_roles(mcfg)
+        else:
+            global_blocked = True
     if '__global__' in user_sec and user_sec['__global__'] is not None:
         global_blocked = bool(user_sec['__global__'])
 
@@ -551,8 +561,11 @@ def save_maintenance_settings(
     global_message: str,
     sections_payload: dict[str, dict[str, Any]] | None,
 ) -> dict[str, Any]:
-    site_settings = SiteSetting.load()
-    clean_global_roles = [r for r in (global_roles or ALL_ROLE_KEYS) if r in ALL_ROLE_KEYS] or list(ALL_ROLE_KEYS)
+    site_settings, _ = SiteSetting.objects.get_or_create(pk=1)
+    if global_roles is None:
+        clean_global_roles = list(ALL_ROLE_KEYS)
+    else:
+        clean_global_roles = [r for r in global_roles if r in ALL_ROLE_KEYS]
     clean_sections: dict[str, dict[str, Any]] = {}
     existing = _normalize_maintenance_config(site_settings)
 

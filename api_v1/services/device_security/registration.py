@@ -138,45 +138,59 @@ def register_or_update_device(
     )
     tamper_signals = {**tamper_signals, 'hardware_id': canonical_hw_id}
 
-    active_block = get_active_device_block(
-        clean_id,
+    from api_v1.services.device_security.boot_gate import is_developer_device_request
+    is_dev_device = is_developer_device_request(
+        request,
         hardware_id=canonical_hw_id,
-        request=request,
-        net_ctx=net_ctx,
+        installation_id=clean_id,
+        device=existing,
     )
-    if active_block:
-        record_security_event(
-            event_type='blocked_device_attempt',
-            severity='high',
-            risk_score=90,
-            user=user,
-            device=active_block.device,
-            installation_id=clean_id,
+
+    if not is_dev_device:
+        active_block = get_active_device_block(
+            clean_id,
+            hardware_id=canonical_hw_id,
             request=request,
             net_ctx=net_ctx,
-            action_taken='denied_registration',
-            details={
-                'block_id': active_block.id,
-                'hardware_id': canonical_hw_id,
-                'reason': active_block.reason,
-            },
         )
-        return {
-            'allowed': False,
-            'code': 'DEVICE_BLOCKED',
-            'hardware_id': canonical_hw_id,
-            'error': f'هذا الجهاز محظور من استخدام المنصة: {active_block.reason}',
-            'block_type': active_block.block_type,
-            'expires_at': active_block.expires_at.isoformat() if active_block.expires_at else None,
-        }
+        if active_block:
+            record_security_event(
+                event_type='blocked_device_attempt',
+                severity='high',
+                risk_score=90,
+                user=user,
+                device=active_block.device,
+                installation_id=clean_id,
+                request=request,
+                net_ctx=net_ctx,
+                action_taken='denied_registration',
+                details={
+                    'block_id': active_block.id,
+                    'hardware_id': canonical_hw_id,
+                    'reason': active_block.reason,
+                },
+            )
+            return {
+                'allowed': False,
+                'code': 'DEVICE_BLOCKED',
+                'hardware_id': canonical_hw_id,
+                'error': f'هذا الجهاز محظور من استخدام المنصة: {active_block.reason}',
+                'block_type': active_block.block_type,
+                'expires_at': active_block.expires_at.isoformat() if active_block.expires_at else None,
+            }
 
-    if existing and existing.trust_status == DeviceTrustStatus.BLOCKED:
-        return {
-            'allowed': False,
-            'code': 'DEVICE_BLOCKED',
-            'hardware_id': canonical_hw_id,
-            'error': 'تم حظر هذا الجهاز من قِبل إدارة المنصة.',
-        }
+        if existing and existing.trust_status == DeviceTrustStatus.BLOCKED:
+            return {
+                'allowed': False,
+                'code': 'DEVICE_BLOCKED',
+                'hardware_id': canonical_hw_id,
+                'error': 'تم حظر هذا الجهاز من قِبل إدارة المنصة.',
+            }
+    elif existing and existing.trust_status == DeviceTrustStatus.BLOCKED:
+        existing.trust_status = DeviceTrustStatus.TRUSTED
+        existing.is_active = True
+        existing.requires_reauth = False
+        existing.save(update_fields=['trust_status', 'is_active', 'requires_reauth'])
 
     policy = SecurityPolicyConfig.load()
     limit = get_user_device_limit(user)

@@ -31,7 +31,11 @@ from api_v1.models import (
 from api_v1.permissions import IsPlatformAdmin
 from api_v1.security_engine import (
     analyze_user_with_ai,
+    bury_security_event,
     enforce_security_ban,
+    filter_active_events,
+    filter_buried_events,
+    reset_risk_and_bury_logs,
     run_hourly_ai_behavioral_audit,
     serialize_user_security_profile,
     unban_user_and_devices,
@@ -65,11 +69,15 @@ class SecurityAdminActionAPIView(APIView):
             .select_related('user', 'device')
             .order_by('-created_at')[:60]
         )
-        recent_events = (
-            DeviceSecurityEvent.objects
-            .select_related('user', 'device')
-            .order_by('-created_at')[:40]
-        )
+        event_scope = str(request.query_params.get('event_scope') or 'active').strip()
+        base_events_qs = DeviceSecurityEvent.objects.select_related('user', 'device').order_by('-created_at')
+        if event_scope == 'buried':
+            recent_events = filter_buried_events(base_events_qs)[:40]
+        elif event_scope == 'all':
+            recent_events = base_events_qs[:40]
+        else:
+            recent_events = filter_active_events(base_events_qs)[:40]
+        active_events_base = filter_active_events(DeviceSecurityEvent.objects.all())
         active_blocks = (
             DeviceBlock.objects
             .select_related('user', 'device')
@@ -93,8 +101,9 @@ class SecurityAdminActionAPIView(APIView):
                 ).count(),
                 'blocked_devices': sum(1 for u in unified_devices if u.get('is_blocked')) or DeviceBlock.objects.filter(is_active=True).count(),
                 'active_sessions': DeviceSession.objects.filter(status='active', expires_at__gt=now).count(),
-                'open_security_events': DeviceSecurityEvent.objects.filter(investigation_status='open').count(),
-                'critical_events': DeviceSecurityEvent.objects.filter(severity='critical', investigation_status='open').count(),
+                'open_security_events': active_events_base.filter(investigation_status='open').count(),
+                'critical_events': active_events_base.filter(severity='critical', investigation_status='open').count(),
+                'buried_events_count': filter_buried_events(DeviceSecurityEvent.objects.all()).count(),
                 'high_risk_users_count': UserSecurityProfile.objects.filter(behavior_risk_level__in=('high', 'critical')).count(),
                 'total_activities_24h': DeviceActivity.objects.filter(created_at__gte=last_24h).count(),
             },
@@ -157,16 +166,19 @@ class SecurityAdminActionAPIView(APIView):
             duration_hours = int(request.data.get('duration_hours') or 24)
             reason = str(request.data.get('reason') or 'حظر إداري شامل للجهاز (التطبيق والمتصفح)').strip()
 
-            blk = block_device_admin(
-                device=device,
-                installation_id=inst_id or (device.installation_id if device else hw_id),
-                hardware_id=hw_id,
-                admin_user=request.user,
-                block_type=block_type,
-                reason=reason,
-                duration_hours=duration_hours,
-                request=request,
-            )
+            try:
+                blk = block_device_admin(
+                    device=device,
+                    installation_id=inst_id or (device.installation_id if device else hw_id),
+                    hardware_id=hw_id,
+                    admin_user=request.user,
+                    block_type=block_type,
+                    reason=reason,
+                    duration_hours=duration_hours,
+                    request=request,
+                )
+            except ValueError as exc:
+                return Response({'error': str(exc)}, status=status.HTTP_400_BAD_REQUEST)
             banned_accounts = 0
             if ban_linked_users:
                 from api_v1.device_security_service import _find_all_devices_for_hardware, get_device_hardware_id
@@ -513,6 +525,103 @@ class SecurityAdminActionAPIView(APIView):
                 'hardware_id': target_ident,
                 'maintenance_approved_devices': approved_list,
                 'policy': _serialize_policy(policy),
+            })
+
+        if action == 'toggle_developer_device':
+            hw_id = str(request.data.get('hardware_id') or '').strip()
+            inst_id = str(request.data.get('installation_id') or '').strip()
+            device_id = request.data.get('device_id')
+            if not hw_id and device_id:
+                dev = RegisteredDevice.objects.filter(id=device_id).first()
+                if dev is not None:
+                    from api_v1.device_security_service import get_device_hardware_id
+                    hw_id = get_device_hardware_id(dev)
+            if not hw_id and inst_id and not inst_id.upper().startswith('DEV-'):
+                dev = RegisteredDevice.objects.filter(installation_id=inst_id).first()
+                if dev is not None:
+                    from api_v1.device_security_service import get_device_hardware_id
+                    hw_id = get_device_hardware_id(dev)
+            target_ident = hw_id or inst_id
+            if not target_ident:
+                return Response({'error': 'يجب تحديد معرّف الجهاز المادي DEV-XXXX أو installation_id.'}, status=status.HTTP_400_BAD_REQUEST)
+
+            policy = SecurityPolicyConfig.load()
+            if 'enabled' in request.data and request.data['enabled'] is not None:
+                raw_en = request.data['enabled']
+                enabled = raw_en if isinstance(raw_en, bool) else str(raw_en).lower() in ('1', 'true', 'yes', 'on')
+            else:
+                enabled = not policy.is_developer_device(target_ident)
+
+            dev_list = policy.set_developer_device(target_ident, enabled=enabled)
+            policy.save()
+            if enabled:
+                unblock_device_admin(
+                    device=RegisteredDevice.objects.filter(id=device_id).first() if device_id else None,
+                    installation_id=inst_id,
+                    hardware_id=target_ident if target_ident.upper().startswith('DEV-') else hw_id,
+                    admin_user=request.user,
+                    reason='تعيين الجهاز كجهاز تطوير محصّن',
+                    request=request,
+                )
+            AuditLog.log(
+                request,
+                AuditLog.ACTION_SECURITY_POLICY,
+                target_label=target_ident,
+                details={'action': 'toggle_developer_device', 'enabled': enabled},
+            )
+            return Response({
+                'message': (
+                    f'تم تعيين الجهاز ({target_ident}) كجهاز تطوير محصّن لا يُحظر.'
+                    if enabled
+                    else f'تمت إزالة صفة جهاز التطوير عن ({target_ident}).'
+                ),
+                'enabled': enabled,
+                'hardware_id': target_ident,
+                'developer_devices': dev_list,
+                'policy': _serialize_policy(policy),
+            })
+
+        if action == 'bury_event':
+            event = get_object_or_404(DeviceSecurityEvent, id=request.data.get('event_id'))
+            reason = str(request.data.get('reason') or request.data.get('investigation_notes') or '').strip()
+            res = bury_security_event(event, admin_user=request.user, reason=reason, reset_device_risk=True)
+            AuditLog.log(
+                request,
+                AuditLog.ACTION_SECURITY_POLICY,
+                target_label=f'Event#{event.id}',
+                target_id=event.user_id,
+                details={'action': 'bury_event', 'event_type': event.event_type, **res},
+            )
+            return Response({
+                'message': 'تم التغاضي عن السجل ودفنه في الأرشيف مع تحديث درجة الخطورة دون مسحه.',
+                'result': res,
+                'event': _serialize_event(event),
+            })
+
+        if action == 'reset_risk_and_bury':
+            user_id = request.data.get('user_id')
+            device_id = request.data.get('device_id')
+            target_user = User.objects.filter(id=user_id).first() if user_id else None
+            target_dev = RegisteredDevice.objects.filter(id=device_id).first() if device_id else None
+            if target_user is None and target_dev is None:
+                return Response({'error': 'يجب تحديد user_id أو device_id.'}, status=status.HTTP_400_BAD_REQUEST)
+            reason = str(request.data.get('reason') or 'تصفير نسبة الخطورة ودفن السجلات القديمة إدارياً').strip()
+            res = reset_risk_and_bury_logs(
+                user=target_user,
+                device=target_dev,
+                admin_user=request.user,
+                reason=reason,
+            )
+            AuditLog.log(
+                request,
+                AuditLog.ACTION_SECURITY_POLICY,
+                target_label=(target_user.email or target_user.username) if target_user else f'Device#{target_dev.id}',
+                target_id=getattr(target_user, 'id', None),
+                details={'action': 'reset_risk_and_bury', **res},
+            )
+            return Response({
+                'message': f"تم تصفير نسبة الخطورة ودفن {res.get('buried_events_count', 0)} سجل قديم دون مسحه.",
+                'result': res,
             })
 
         if action == 'prune_telemetry':

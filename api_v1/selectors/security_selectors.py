@@ -16,10 +16,18 @@ from api_v1.models import (
 
 def collect_user_today_telemetry(user, *, since=None) -> dict[str, Any]:
     """تجميع بصمة سلوك المستخدم وحركاته وأجهزته اليوم لإرسالها لمحلل الذكاء الاصطناعي."""
-    from django.db.models import Count
+    from django.db.models import Count, Q
+    from django.utils.dateparse import parse_datetime
 
     now = timezone.now()
     today_start = since or timezone.localtime(now).replace(hour=0, minute=0, second=0, microsecond=0)
+    sec_prof, _ = UserSecurityProfile.objects.get_or_create(user=user)
+    last_sigs = sec_prof.last_signals if isinstance(sec_prof.last_signals, dict) else {}
+    reset_dt = parse_datetime(str(last_sigs.get('risk_reset_at') or ''))
+    if reset_dt is not None:
+        if timezone.is_naive(reset_dt):
+            reset_dt = timezone.make_aware(reset_dt, timezone.get_current_timezone())
+        today_start = max(today_start, reset_dt)
 
     today_activities = DeviceActivity.objects.filter(user=user, created_at__gte=today_start)
     action_breakdown = {
@@ -66,10 +74,16 @@ def collect_user_today_telemetry(user, *, since=None) -> dict[str, Any]:
             'action_taken': e.action_taken,
             'created_at': e.created_at.isoformat() if e.created_at else None,
         }
-        for e in DeviceSecurityEvent.objects.filter(user=user, created_at__gte=today_start - timedelta(days=2)).order_by('-created_at')[:15]
+        for e in (
+            DeviceSecurityEvent.objects.filter(
+                Q(details__buried__isnull=True) | Q(details__buried=False),
+                user=user,
+                created_at__gte=max(today_start - timedelta(days=2), reset_dt) if reset_dt is not None else (today_start - timedelta(days=2)),
+            )
+            .order_by('-created_at')[:15]
+        )
     ]
 
-    sec_prof, _ = UserSecurityProfile.objects.get_or_create(user=user)
     return {
         'user_id': user.id,
         'role': user.role,

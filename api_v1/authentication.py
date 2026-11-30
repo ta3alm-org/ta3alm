@@ -128,7 +128,7 @@ class JWTAndTokenAuthentication(authentication.BaseAuthentication):
 
     def _enforce_device_and_session(self, request, user, payload: dict | None):
         """التحقق من عدم حظر الجهاز أو إنهاء الجلسة أو إلغاء تفويض الجهاز."""
-        from .device_security_service import get_active_device_block
+        from .device_security_service import get_active_device_block, is_developer_device_request
         from .models import DeviceSession, DeviceTrustStatus, RegisteredDevice
 
         inst_id = (
@@ -137,7 +137,9 @@ class JWTAndTokenAuthentication(authentication.BaseAuthentication):
             or ''
         ).strip()
 
-        if inst_id:
+        is_dev_device = is_developer_device_request(request, installation_id=inst_id)
+
+        if inst_id and not is_dev_device:
             if not getattr(request, '_boot_gate_checked', False):
                 active_block = get_active_device_block(inst_id)
                 if active_block:

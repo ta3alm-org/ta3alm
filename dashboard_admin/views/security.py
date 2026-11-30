@@ -40,6 +40,8 @@ def _build_security_dashboard_context(request):
         UserSecurityProfile,
     )
     from api_v1.security_engine import (
+        filter_active_events,
+        filter_buried_events,
         get_effective_ai_config,
         maybe_trigger_hourly_ai_audit_async,
     )
@@ -54,6 +56,9 @@ def _build_security_dashboard_context(request):
     trust_filter = (request.GET.get('trust') or '').strip()
     severity_filter = (request.GET.get('severity') or '').strip()
     event_status_filter = (request.GET.get('event_status') or '').strip()
+    event_scope = (request.GET.get('event_scope') or 'active').strip()
+    if event_scope not in ('active', 'buried', 'all'):
+        event_scope = 'active'
 
     devices_qs = RegisteredDevice.objects.select_related('user').order_by('-risk_score', '-last_active_at')
     if q:
@@ -73,7 +78,14 @@ def _build_security_dashboard_context(request):
     if trust_filter:
         devices_qs = devices_qs.filter(trust_status=trust_filter)
 
-    events_qs = DeviceSecurityEvent.objects.select_related('user', 'device').order_by('-created_at')
+    base_events_qs = DeviceSecurityEvent.objects.select_related('user', 'device').order_by('-created_at')
+    buried_events_count = filter_buried_events(base_events_qs).count()
+    if event_scope == 'buried':
+        events_qs = filter_buried_events(base_events_qs)
+    elif event_scope == 'all':
+        events_qs = base_events_qs
+    else:
+        events_qs = filter_active_events(base_events_qs)
     if severity_filter:
         events_qs = events_qs.filter(severity=severity_filter)
     if event_status_filter:
@@ -88,13 +100,15 @@ def _build_security_dashboard_context(request):
         is_active=True
     ).order_by('-created_at')
 
-    sharing_alerts = DeviceSecurityEvent.objects.select_related('user', 'device').filter(
-        event_type__in=(
-            'account_sharing_suspected',
-            'excessive_simultaneous_sessions',
-            'distant_simultaneous_locations',
-            'concurrent_playback_multiple_devices',
-            'unfamiliar_device_reported',
+    sharing_alerts = filter_active_events(
+        DeviceSecurityEvent.objects.select_related('user', 'device').filter(
+            event_type__in=(
+                'account_sharing_suspected',
+                'excessive_simultaneous_sessions',
+                'distant_simultaneous_locations',
+                'concurrent_playback_multiple_devices',
+                'unfamiliar_device_reported',
+            )
         )
     ).order_by('-created_at')[:20]
 
@@ -118,14 +132,18 @@ def _build_security_dashboard_context(request):
         behavior_risk_level__in=('high', 'critical')
     ).count()
 
+    active_events_base = filter_active_events(DeviceSecurityEvent.objects.all())
     ctx.update({
         'policy': policy,
+        'developer_devices': policy.developer_devices,
         'ai_config': get_effective_ai_config(policy),
         'ai_summary': policy.last_ai_audit_summary if isinstance(policy.last_ai_audit_summary, dict) else {},
         'risk_profiles': risk_profiles,
         'devices': devices_qs[:60],
         'unified_devices': unified_devices,
         'events': events_qs[:60],
+        'event_scope': event_scope,
+        'buried_events_count': buried_events_count,
         'active_sessions': active_sessions_qs[:40],
         'active_blocks': active_blocks_qs[:40],
         'sharing_alerts': sharing_alerts,
@@ -143,8 +161,8 @@ def _build_security_dashboard_context(request):
             ).count(),
             'blocked_devices': DeviceBlock.objects.filter(is_active=True).count(),
             'active_sessions': active_sessions_qs.count(),
-            'open_events': DeviceSecurityEvent.objects.filter(investigation_status='open').count(),
-            'critical_events': DeviceSecurityEvent.objects.filter(
+            'open_events': active_events_base.filter(investigation_status='open').count(),
+            'critical_events': active_events_base.filter(
                 severity='critical',
                 investigation_status='open',
             ).count(),
@@ -181,16 +199,34 @@ def security_dashboard(request):
 @moderator_required
 def security_device_detail(request, device_id):
     """تفاصيل جهاز مسجّل: البصمات، تاريخ IP، الجلسات، النشاط، والأحداث الأمنية."""
-    from api_v1.models import DeviceBlock, RegisteredDevice
+    from api_v1.device_security_service import get_device_hardware_id, is_developer_device_request
+    from api_v1.models import DeviceBlock, RegisteredDevice, SecurityPolicyConfig
+    from api_v1.security_engine import filter_active_events, filter_buried_events
 
     ctx = _base_context(request)
     device = get_object_or_404(RegisteredDevice.objects.select_related('user'), id=device_id)
+    policy = SecurityPolicyConfig.load()
+    hw_id = get_device_hardware_id(device)
+    is_dev_device = is_developer_device_request(
+        device=device,
+        hardware_id=hw_id,
+        installation_id=device.installation_id,
+        policy=policy,
+    )
+    show_buried = (request.GET.get('show_buried') or '') in ('1', 'true', 'yes')
+    dev_events_base = device.security_events.order_by('-created_at')
+    buried_events_count = filter_buried_events(dev_events_base).count()
+    events_list = (dev_events_base if show_buried else filter_active_events(dev_events_base))[:40]
     ctx.update({
         'device': device,
+        'device_hardware_id': hw_id,
+        'is_developer_device': is_dev_device,
+        'show_buried': show_buried,
+        'buried_events_count': buried_events_count,
         'fingerprints': device.fingerprints.order_by('-created_at')[:20],
         'sessions': device.sessions.order_by('-last_seen_at')[:30],
         'activities': device.activities.order_by('-created_at')[:40],
-        'events': device.security_events.order_by('-created_at')[:40],
+        'events': events_list,
         'blocks': DeviceBlock.objects.filter(
             Q(device=device) | Q(installation_id=device.installation_id)
         ).order_by('-created_at')[:15],
@@ -267,16 +303,19 @@ def security_admin_action(request):
             duration_hours = 24
         reason = (request.POST.get('reason') or 'حظر إداري من لوحة التحكم (تطبيق + متصفح)').strip()
         if device or inst_id or hw_id:
-            blk = block_device_admin(
-                device=device,
-                installation_id=inst_id or (device.installation_id if device else hw_id),
-                hardware_id=hw_id,
-                admin_user=request.user,
-                block_type=block_type,
-                reason=reason,
-                duration_hours=duration_hours,
-                request=request,
-            )
+            try:
+                blk = block_device_admin(
+                    device=device,
+                    installation_id=inst_id or (device.installation_id if device else hw_id),
+                    hardware_id=hw_id,
+                    admin_user=request.user,
+                    block_type=block_type,
+                    reason=reason,
+                    duration_hours=duration_hours,
+                    request=request,
+                )
+            except ValueError as exc:
+                return _finish(False, str(exc), status=400)
             AuditLog.log(
                 request,
                 AuditLog.ACTION_BLOCK_DEVICE,
@@ -490,6 +529,98 @@ def security_admin_action(request):
             True,
             f"تم {'اعتماد' if approved else 'إلغاء اعتماد'} الجهاز ({target_ident}) لظهور زر دخول الإدارة في وضع الصيانة.",
             extra={'approved': approved, 'hardware_id': target_ident},
+        )
+
+    elif action == 'toggle_developer_device':
+        hw_id = (request.POST.get('hardware_id') or '').strip()
+        inst_id = (request.POST.get('installation_id') or '').strip()
+        device_id = request.POST.get('device_id')
+        if not hw_id and device_id:
+            dev = RegisteredDevice.objects.filter(id=device_id).first()
+            if dev is not None:
+                from api_v1.device_security_service import get_device_hardware_id
+                hw_id = get_device_hardware_id(dev)
+        if not hw_id and inst_id and not inst_id.upper().startswith('DEV-'):
+            dev = RegisteredDevice.objects.filter(installation_id=inst_id).first()
+            if dev is not None:
+                from api_v1.device_security_service import get_device_hardware_id
+                hw_id = get_device_hardware_id(dev)
+        target_ident = hw_id or inst_id
+        if not target_ident:
+            return _finish(False, "يجب تحديد معرّف الجهاز المادي DEV-XXXX أو معرّف التثبيت.", status=400)
+        policy = SecurityPolicyConfig.load()
+        raw_enabled = request.POST.get('enabled')
+        if raw_enabled is not None:
+            enabled = str(raw_enabled).lower() in ('1', 'true', 'yes', 'on')
+        else:
+            enabled = not policy.is_developer_device(target_ident)
+        policy.set_developer_device(target_ident, enabled=enabled)
+        policy.save()
+        if enabled:
+            unblock_device_admin(
+                device=RegisteredDevice.objects.filter(id=device_id).first() if device_id else None,
+                installation_id=inst_id,
+                hardware_id=target_ident if target_ident.upper().startswith('DEV-') else hw_id,
+                admin_user=request.user,
+                reason='تعيين الجهاز كجهاز تطوير محصّن',
+                request=request,
+            )
+        AuditLog.log(
+            request,
+            AuditLog.ACTION_SECURITY_POLICY,
+            target_label=target_ident,
+            details={'action': 'toggle_developer_device', 'enabled': enabled},
+        )
+        return _finish(
+            True,
+            f"تم {'تعيين' if enabled else 'إزالة'} الجهاز ({target_ident}) كجهاز تطوير محصّن لا يُحظر.",
+            extra={'enabled': enabled, 'hardware_id': target_ident},
+        )
+
+    elif action == 'bury_event':
+        from api_v1.security_engine import bury_security_event
+        evt = get_object_or_404(DeviceSecurityEvent, id=request.POST.get('event_id'))
+        reason = (request.POST.get('reason') or request.POST.get('investigation_notes') or '').strip()
+        res = bury_security_event(evt, admin_user=request.user, reason=reason, reset_device_risk=True)
+        AuditLog.log(
+            request,
+            AuditLog.ACTION_SECURITY_POLICY,
+            target_label=f"Event#{evt.id}",
+            target_id=evt.user_id,
+            details={'action': 'bury_event', 'event_type': evt.event_type, **res},
+        )
+        return _finish(
+            True,
+            "تم التغاضي عن السجل ودفنه في الأرشيف مع تحديث درجة الخطورة دون مسحه.",
+            extra=res,
+        )
+
+    elif action == 'reset_risk_and_bury':
+        from api_v1.security_engine import reset_risk_and_bury_logs
+        raw_uid = (request.POST.get('user_id') or '').strip()
+        raw_did = (request.POST.get('device_id') or '').strip()
+        target_user = User.objects.filter(id=raw_uid).first() if raw_uid else None
+        target_dev = RegisteredDevice.objects.filter(id=raw_did).first() if raw_did else None
+        if target_user is None and target_dev is None:
+            return _finish(False, "يجب تحديد المستخدم أو الجهاز لتصفير الخطورة.", status=400)
+        reason = (request.POST.get('reason') or 'تصفير نسبة الخطورة ودفن السجلات القديمة إدارياً').strip()
+        res = reset_risk_and_bury_logs(
+            user=target_user,
+            device=target_dev,
+            admin_user=request.user,
+            reason=reason,
+        )
+        AuditLog.log(
+            request,
+            AuditLog.ACTION_SECURITY_POLICY,
+            target_label=(target_user.email or target_user.username) if target_user else f"Device#{target_dev.id}",
+            target_id=getattr(target_user, 'id', None),
+            details={'action': 'reset_risk_and_bury', **res},
+        )
+        return _finish(
+            True,
+            f"تم تصفير نسبة الخطورة ودفن {res.get('buried_events_count', 0)} سجل قديم دون مسحه.",
+            extra=res,
         )
 
     elif action == 'update_ai_config':

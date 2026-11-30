@@ -140,6 +140,22 @@ class LoginAPIView(APIView):
                 status=status.HTTP_403_FORBIDDEN,
             )
 
+        from core.services.platform_controls import (
+            get_effective_maintenance_for_user,
+            is_admin_exempt,
+        )
+        if not is_admin_exempt(user):
+            eff_maint = get_effective_maintenance_for_user(user)
+            if eff_maint.get('global_blocked'):
+                return Response(
+                    {
+                        'error': eff_maint.get('global_message') or 'المنصة في وضع الصيانة حالياً.',
+                        'title': 'المنصة في وضع الصيانة حالياً',
+                        'code': 'MAINTENANCE_MODE',
+                    },
+                    status=status.HTTP_503_SERVICE_UNAVAILABLE,
+                )
+
         tokens = generate_jwt_pair(user)
         dev_allowed, dev_outcome = _handle_auth_device_registration(request, user, tokens)
         if not dev_allowed:

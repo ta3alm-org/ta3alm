@@ -86,6 +86,9 @@
                                     {% if udev.is_maintenance_approved %}
                                     <span class="ap-badge ap-badge-info">معتمد للصيانة</span>
                                     {% endif %}
+                                    {% if udev.is_developer_device %}
+                                    <span class="ap-badge ap-badge-accent">جهاز تطوير (محصّن)</span>
+                                    {% endif %}
                                 </div>
                                 <div class="ap-xs ap-muted ap-mt-1">الخطورة: <strong>{{ udev.max_risk_score }}%</strong></div>
                             </td>
@@ -113,6 +116,26 @@
                                                 <button type="submit" class="ap-dropdown-item">
                                                     <i class="bi bi-shield-{% if udev.is_maintenance_approved %}x{% else %}check{% endif %}"></i>
                                                     {% if udev.is_maintenance_approved %}إلغاء اعتماد الصيانة{% else %}اعتماد للدخول في الصيانة{% endif %}
+                                                </button>
+                                            </form>
+                                            <form method="POST" action="{% url 'admin_panel:security_admin_action' %}" data-ajax-form data-security-action="1">
+                                                {% csrf_token %}
+                                                <input type="hidden" name="action" value="toggle_developer_device">
+                                                <input type="hidden" name="device_id" value="{{ udev.primary_device_id }}">
+                                                <input type="hidden" name="hardware_id" value="{{ udev.hardware_id }}">
+                                                <input type="hidden" name="installation_id" value="{{ udev.primary_installation_id }}">
+                                                <input type="hidden" name="enabled" value="{% if udev.is_developer_device %}0{% else %}1{% endif %}">
+                                                <button type="submit" class="ap-dropdown-item">
+                                                    <i class="bi bi-code-slash"></i>
+                                                    {% if udev.is_developer_device %}إزالة صفة جهاز التطوير{% else %}تعيين كجهاز تطوير (لا يُحظر){% endif %}
+                                                </button>
+                                            </form>
+                                            <form method="POST" action="{% url 'admin_panel:security_admin_action' %}" data-ajax-form data-security-action="1">
+                                                {% csrf_token %}
+                                                <input type="hidden" name="action" value="reset_risk_and_bury">
+                                                <input type="hidden" name="device_id" value="{{ udev.primary_device_id }}">
+                                                <button type="submit" class="ap-dropdown-item">
+                                                    <i class="bi bi-eraser"></i> تصفير الخطورة ودفن السجلات القديمة
                                                 </button>
                                             </form>
                                             <div class="ap-dropdown-sep"></div>
@@ -160,8 +183,13 @@
     <div class="ap-tab-panel" id="sec-tab-events" data-tab-group="security-sections">
         <div class="ap-split-8-4">
             <div class="ap-card">
-                <div class="ap-card-header">
+                <div class="ap-card-header" style="display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:8px;">
                     <h2 class="ap-card-title"><i class="bi bi-shield-exclamation"></i> أحداث الأمان والتهديدات</h2>
+                    <div class="ap-inline-flex ap-gap-1">
+                        <a href="?event_scope=active" class="ap-btn ap-btn-sm {% if event_scope == 'active' %}ap-btn-primary{% else %}ap-btn-secondary{% endif %}">النشطة</a>
+                        <a href="?event_scope=buried" class="ap-btn ap-btn-sm {% if event_scope == 'buried' %}ap-btn-primary{% else %}ap-btn-secondary{% endif %}">المدفونة ({{ buried_events_count }})</a>
+                        <a href="?event_scope=all" class="ap-btn ap-btn-sm {% if event_scope == 'all' %}ap-btn-primary{% else %}ap-btn-secondary{% endif %}">الكل</a>
+                    </div>
                 </div>
                 <div class="ap-table-wrap">
                     <table class="ap-table">
@@ -189,21 +217,40 @@
                                     </span>
                                 </td>
                                 <td class="ap-xs ap-ltr">{{ e.ip_address|default:"—" }} {{ e.country_code }}</td>
-                                <td><span class="ap-badge ap-badge-neutral">{{ e.investigation_status }}</span></td>
+                                <td>
+                                    <span class="ap-badge ap-badge-neutral">{{ e.investigation_status }}</span>
+                                    {% if e.details.buried %}
+                                    <span class="ap-badge ap-badge-info">مدفون</span>
+                                    {% endif %}
+                                </td>
                                 <td class="ap-cell-actions">
-                                    <form method="POST" action="{% url 'admin_panel:security_admin_action' %}"
-                                          data-ajax-form data-security-action="1"
-                                          class="ap-inline-flex ap-gap-1">
-                                        {% csrf_token %}
-                                        <input type="hidden" name="action" value="resolve_event">
-                                        <input type="hidden" name="event_id" value="{{ e.id }}">
-                                        <button type="submit" name="investigation_status" value="resolved" class="ap-btn ap-btn-sm ap-btn-success" title="تم الحل">
-                                            <i class="bi bi-check-lg"></i>
-                                        </button>
-                                        <button type="submit" name="investigation_status" value="false_positive" class="ap-btn ap-btn-sm ap-btn-secondary" title="إنذار كاذب واستعادة الثقة">
-                                            FP
-                                        </button>
-                                    </form>
+                                    <div class="ap-inline-flex ap-gap-1">
+                                        <form method="POST" action="{% url 'admin_panel:security_admin_action' %}"
+                                              data-ajax-form data-security-action="1"
+                                              class="ap-inline-flex ap-gap-1">
+                                            {% csrf_token %}
+                                            <input type="hidden" name="action" value="resolve_event">
+                                            <input type="hidden" name="event_id" value="{{ e.id }}">
+                                            <button type="submit" name="investigation_status" value="resolved" class="ap-btn ap-btn-sm ap-btn-success" title="تم الحل">
+                                                <i class="bi bi-check-lg"></i>
+                                            </button>
+                                            <button type="submit" name="investigation_status" value="false_positive" class="ap-btn ap-btn-sm ap-btn-secondary" title="إنذار كاذب واستعادة الثقة">
+                                                FP
+                                            </button>
+                                        </form>
+                                        {% if not e.details.buried %}
+                                        <form method="POST" action="{% url 'admin_panel:security_admin_action' %}"
+                                              data-ajax-form data-security-action="1"
+                                              class="ap-inline-flex ap-gap-1">
+                                            {% csrf_token %}
+                                            <input type="hidden" name="action" value="bury_event">
+                                            <input type="hidden" name="event_id" value="{{ e.id }}">
+                                            <button type="submit" class="ap-btn ap-btn-sm ap-btn-warning" title="تغاضي ودفن السجل مع الاحتفاظ به في الأرشيف">
+                                                <i class="bi bi-archive"></i> تغاضي ودفن
+                                            </button>
+                                        </form>
+                                        {% endif %}
+                                    </div>
                                 </td>
                             </tr>
                             {% empty %}
@@ -409,6 +456,13 @@
                                         <div class="ap-dropdown-menu">
                                             <form method="POST" action="{% url 'admin_panel:security_admin_action' %}" data-ajax-form data-security-action="1">
                                                 {% csrf_token %}
+                                                <input type="hidden" name="action" value="reset_risk_and_bury">
+                                                <input type="hidden" name="user_id" value="{{ p.user.id }}">
+                                                <button type="submit" class="ap-dropdown-item">تصفير الخطورة ودفن السجل القديم</button>
+                                            </form>
+                                            <div class="ap-dropdown-sep"></div>
+                                            <form method="POST" action="{% url 'admin_panel:security_admin_action' %}" data-ajax-form data-security-action="1">
+                                                {% csrf_token %}
                                                 <input type="hidden" name="action" value="ban_device_only">
                                                 <input type="hidden" name="user_id" value="{{ p.user.id }}">
                                                 <button type="submit" class="ap-dropdown-item">حظر الجهاز فقط</button>
@@ -523,6 +577,31 @@
                         </button>
                     </div>
                 </form>
+
+                <div class="ap-card-body" style="border-top:1px solid var(--ap-border, #e5e7eb);">
+                    <h3 class="ap-sm ap-strong ap-mb-2"><i class="bi bi-code-slash"></i> أجهزة التطوير المحصّنة (لا تُحظر أبداً — حسب الجهاز وليس الحساب)</h3>
+                    <form method="POST" action="{% url 'admin_panel:security_admin_action' %}" data-ajax-form data-security-action="1" class="ap-flex ap-gap-2 ap-mb-3">
+                        {% csrf_token %}
+                        <input type="hidden" name="action" value="toggle_developer_device">
+                        <input type="hidden" name="enabled" value="1">
+                        <input type="text" name="hardware_id" dir="ltr" class="ap-input ap-input-sm" placeholder="DEV-XXXXXXXX أو installation_id" required>
+                        <button type="submit" class="ap-btn ap-btn-sm ap-btn-primary">إضافة جهاز تطوير</button>
+                    </form>
+                    <div class="ap-flex ap-wrap ap-gap-2">
+                        {% for dev_ident in developer_devices %}
+                        <form method="POST" action="{% url 'admin_panel:security_admin_action' %}" data-ajax-form data-security-action="1" class="ap-inline-flex ap-items-center ap-gap-1">
+                            {% csrf_token %}
+                            <input type="hidden" name="action" value="toggle_developer_device">
+                            <input type="hidden" name="hardware_id" value="{{ dev_ident }}">
+                            <input type="hidden" name="enabled" value="0">
+                            <span class="ap-badge ap-badge-accent ap-ltr">{{ dev_ident }}</span>
+                            <button type="submit" class="ap-btn ap-btn-sm ap-btn-danger-outline" title="إزالة">×</button>
+                        </form>
+                        {% empty %}
+                        <span class="ap-xs ap-muted">لا توجد أجهزة تطوير مسجّلة حالياً.</span>
+                        {% endfor %}
+                    </div>
+                </div>
             </div>
 
             

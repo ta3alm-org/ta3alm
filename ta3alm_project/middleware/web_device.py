@@ -105,8 +105,12 @@ class WebDeviceSecurityMiddleware:
                 gate_code = boot_gate.get('code') or 'BOOT_SECURITY_BLOCKED'
                 allow_maintenance_login = (
                     gate_code == 'MAINTENANCE_MODE'
-                    and bool(boot_gate.get('can_admin_login'))
-                    and (path_no_lang.startswith('/accounts/login/') or path_no_lang.startswith('/accounts/logout/'))
+                    and (
+                        path_no_lang.startswith('/accounts/login/')
+                        or path_no_lang.startswith('/accounts/logout/')
+                        or path_no_lang.startswith('/accounts/google/')
+                        or path_no_lang.startswith('/accounts/password/')
+                    )
                 )
                 if not allow_maintenance_login:
                     if user is not None and user.is_authenticated and gate_code == 'DEVICE_BLOCKED':

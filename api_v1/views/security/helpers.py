@@ -123,6 +123,7 @@ def _serialize_policy(policy: SecurityPolicyConfig) -> dict:
         'block_developer_options': policy.block_developer_options,
         'block_abnormal_dns_or_ports': policy.block_abnormal_dns_or_ports,
         'maintenance_approved_devices': policy.maintenance_approved_devices,
+        'developer_devices': policy.developer_devices,
         'last_ai_audit_at': policy.last_ai_audit_at.isoformat() if policy.last_ai_audit_at else None,
         'last_ai_audit_summary': policy.last_ai_audit_summary or {},
         'updated_at': policy.updated_at.isoformat() if policy.updated_at else None,

@@ -64,6 +64,10 @@ def get_active_device_block(
     clean_inst = str(installation_id or '').strip()
     clean_hw = str(hardware_id or '').strip()
 
+    from api_v1.services.device_security.boot_gate import is_developer_device_request
+    if is_developer_device_request(request, hardware_id=clean_hw, installation_id=clean_inst):
+        return None
+
     # مسار فائق السرعة: إذا لم يوجد أي حظر نشط في النظام حالياً نخرج فوراً بدون أي مسح للجداول
     has_any_blocks = (
         DeviceBlock.objects.filter(is_active=True).exists()
@@ -187,6 +191,15 @@ def block_device_admin(
         clean_inst = linked_devices[0].installation_id
     if not clean_inst and resolved_hw:
         clean_inst = resolved_hw
+
+    from api_v1.services.device_security.boot_gate import is_developer_device_request
+    if is_developer_device_request(
+        request,
+        hardware_id=resolved_hw,
+        installation_id=clean_inst,
+        device=device,
+    ):
+        raise ValueError('لا يمكن حظر جهاز تطوير معتمد. قم بإزالة صفة جهاز التطوير أولاً.')
 
     target_user = device.user if device else None
     expires_at = now + timedelta(hours=max(int(duration_hours), 1)) if block_type == 'temporary' else None

@@ -110,6 +110,23 @@ def evaluate_and_apply_risk(
     indicators: list[str] = []
     score = 0
 
+    from api_v1.services.device_security.boot_gate import is_developer_device_request
+    if is_developer_device_request(request, device=device, installation_id=device.installation_id, policy=policy):
+        device.trust_status = DeviceTrustStatus.TRUSTED
+        device.requires_reauth = False
+        device.risk_score = 0
+        device.risk_level = 'low'
+        device.is_active = True
+        device.save(update_fields=['trust_status', 'requires_reauth', 'risk_score', 'risk_level', 'is_active'])
+        return {
+            'risk_score': 0,
+            'risk_level': 'low',
+            'trust_status': DeviceTrustStatus.TRUSTED,
+            'indicators': [],
+            'action_taken': 'developer_device_exempt',
+            'app_checks': {'signing_cert_verified': True},
+        }
+
     app_checks = _verify_app_identity_signals(
         {
             'package_name': device.package_name,

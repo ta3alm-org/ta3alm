@@ -62,6 +62,28 @@ def platform_controls(request):
     if request.method == 'POST':
         action = (request.POST.get('action') or '').strip()
 
+        if action == 'disable_all_maintenance':
+            save_maintenance_settings(
+                global_enabled=False,
+                global_roles=list(ALL_ROLE_KEYS),
+                global_message='',
+                sections_payload={
+                    sec['key']: {'enabled': False, 'roles': list(sec['default_roles'])}
+                    for sec in PLATFORM_SECTIONS
+                },
+            )
+            AuditLog.log(
+                request,
+                AuditLog.ACTION_TOGGLE_MAINT,
+                target_label='إيقاف جميع أوضاع الصيانة (العام + الأقسام)',
+                details={'global_enabled': False, 'all_sections_disabled': True},
+            )
+            msg = 'تم إيقاف وضع الصيانة العام وجميع أقسام المنصة بنجاح.'
+            if is_ajax_request(request):
+                return ajax_success(msg)
+            messages.success(request, msg)
+            return redirect(f"{reverse('admin_panel:platform_controls')}?tab=maintenance")
+
         if action == 'save_maintenance':
             global_enabled = request.POST.get('global_enabled') in ('1', 'true', 'on', 'yes')
             global_roles = [r for r in request.POST.getlist('global_roles') if r in ALL_ROLE_KEYS]

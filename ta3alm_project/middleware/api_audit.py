@@ -126,11 +126,13 @@ class ApiSecurityAndActivityAuditMiddleware:
                 gate = evaluate_boot_security_gate(request, user=resolved_user)
                 if not gate.get('boot_allowed'):
                     code = gate.get('code') or 'BOOT_SECURITY_BLOCKED'
-                    # أثناء وضع الصيانة نسمح لمحاولة تسجيل الدخول فقط من الأجهزة المعتمدة لدى الإدارة
+                    # أثناء وضع الصيانة نسمح لمحاولات تسجيل الدخول بالوصول إلى نقطة الدخول لتقييم الدور الفعلي بعد المصادقة
                     if not (
                         code == 'MAINTENANCE_MODE'
-                        and bool(gate.get('can_admin_login'))
-                        and request.path.startswith('/api/v1/auth/login/')
+                        and (
+                            request.path.startswith('/api/v1/auth/login/')
+                            or request.path.startswith('/api/v1/auth/google/')
+                        )
                     ):
                         http_st = 503 if code == 'MAINTENANCE_MODE' else 403
                         return JsonResponse(
@@ -151,11 +153,12 @@ class ApiSecurityAndActivityAuditMiddleware:
             try:
                 import sys
                 from api_v1.security_engine import record_behavioral_activity, verify_client_request_signature
-                from api_v1.device_security_service import record_security_event
+                from api_v1.device_security_service import is_developer_device_request, record_security_event
 
+                is_dev_device = is_developer_device_request(request, installation_id=device_id)
                 sig_res = verify_client_request_signature(request)
                 is_test_run = 'test' in sys.argv
-                if not sig_res.get('valid') and not (is_test_run and not sig_res.get('present')):
+                if not is_dev_device and not sig_res.get('valid') and not (is_test_run and not sig_res.get('present')):
                     signal_tag = 'replay_attack' if sig_res.get('code') == 'REPLAY_ATTACK_DETECTED' else 'request_tamper'
                     record_security_event(
                         event_type=sig_res.get('code', 'INVALID_SIGNATURE').lower(),

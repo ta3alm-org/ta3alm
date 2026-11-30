@@ -80,6 +80,32 @@
 </div>
 
 {% if active_tab == 'maintenance' %}
+<div class="ap-card ap-mb-4" style="border-color:{% if snapshot.maintenance.global_enabled %}#dc2626{% else %}#e5e7eb{% endif %};">
+    <div class="ap-card-body" style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:12px;">
+        <div>
+            <div style="font-weight:800; font-size:0.96rem;">
+                حالة الصيانة الآن:
+                {% if snapshot.maintenance.global_enabled %}
+                <span style="color:#dc2626;">وضع الصيانة العام مفعّل</span>
+                {% else %}
+                <span style="color:#059669;">الوضع العام متوقف (المنصة تعمل)</span>
+                {% endif %}
+            </div>
+            <div class="pc-item-sub">
+                يمكنك تفعيل الصيانة لقسم محدد فقط بالأسفل مع إبقاء «وضع الصيانة العام» مغلقاً حتى لا تتوقف المنصة بالكامل.
+            </div>
+        </div>
+        <form method="POST" action="{% url 'admin_panel:platform_controls' %}">
+            {% csrf_token %}
+            <input type="hidden" name="action" value="disable_all_maintenance">
+            <input type="hidden" name="tab" value="maintenance">
+            <button type="submit" class="ap-btn ap-btn-sm ap-btn-danger">
+                <i class="bi bi-power"></i> إيقاف جميع أوضاع الصيانة فوراً
+            </button>
+        </form>
+    </div>
+</div>
+
 <form method="POST" action="{% url 'admin_panel:platform_controls' %}">
     {% csrf_token %}
     <input type="hidden" name="action" value="save_maintenance">

@@ -77,6 +77,64 @@ def is_maintenance_admin_approved_device(
     return False
 
 
+def is_developer_device_request(
+    request=None,
+    *,
+    hardware_id: str = '',
+    installation_id: str = '',
+    device=None,
+    policy: SecurityPolicyConfig | None = None,
+) -> bool:
+    """
+    يتحقق مما إذا كان الجهاز المادي (وليس الحساب) مُعيّناً كـ «جهاز تطوير» محصّن لا يُحظر أبداً.
+    """
+    pol = policy or SecurityPolicyConfig.load()
+    if not pol.developer_devices:
+        return False
+
+    identifiers: list[str] = []
+    if hardware_id:
+        identifiers.append(hardware_id)
+    if installation_id:
+        identifiers.append(installation_id)
+    if device is not None:
+        dev_inst = str(getattr(device, 'installation_id', '') or '').strip()
+        if dev_inst:
+            identifiers.append(dev_inst)
+        dev_hw = get_device_hardware_id(device)
+        if dev_hw:
+            identifiers.append(dev_hw)
+
+    if request is not None:
+        meta = getattr(request, 'META', {}) or {}
+        for h in ('HTTP_X_HARDWARE_ID', 'HTTP_X_DEVICE_ID', 'HTTP_X_INSTALLATION_ID'):
+            val = str(meta.get(h) or '').strip()
+            if val:
+                identifiers.append(val)
+        web_or_dev = _extract_web_or_device_id_from_request(request)
+        if web_or_dev:
+            identifiers.append(web_or_dev)
+
+    if pol.is_developer_device(*identifiers):
+        return True
+
+    clean_hw = str(hardware_id or (get_device_hardware_id(device) if device is not None else '') or '').strip()
+    clean_inst = str(installation_id or (getattr(device, 'installation_id', '') if device is not None else '') or '').strip()
+    if clean_inst and not clean_hw:
+        dev = RegisteredDevice.objects.filter(installation_id=clean_inst).first()
+        if dev is not None:
+            clean_hw = get_device_hardware_id(dev)
+            if pol.is_developer_device(clean_hw):
+                return True
+
+    if clean_hw:
+        for d in _find_all_devices_for_hardware(hardware_id=clean_hw, installation_id=clean_inst):
+            if pol.is_developer_device(d.installation_id, get_device_hardware_id(d)):
+                return True
+
+    return False
+
+
 def _resolve_gate_user(request, user):
     if user is not None and getattr(user, 'is_authenticated', False):
         return user
@@ -178,24 +236,32 @@ def evaluate_boot_security_gate(
         installation_id=inst_id,
         policy=policy,
     )
-
-    # 1) فحص حظر الجهاز (شامل عبر التطبيق والمتصفح)
-    blk = get_active_device_block(
-        inst_id,
+    is_dev_device = is_developer_device_request(
+        request,
         hardware_id=hw_id,
-        request=request,
-        net_ctx=net_ctx,
+        installation_id=inst_id,
+        policy=policy,
     )
-    if blk:
-        return {
-            'boot_allowed': False,
-            'code': 'DEVICE_BLOCKED',
-            'title': 'هذا الجهاز محظور من استخدام المنصة',
-            'message': f'تم إيقاف هذا الجهاز عن استخدام التطبيق والموقع من قِبل الإدارة: {blk.reason}',
-            'hardware_id': blk.fingerprint_hash if str(blk.fingerprint_hash).startswith('DEV-') else hw_id,
-            'is_maintenance_mode': bool(site_settings.is_maintenance_mode),
-            'can_admin_login': False,
-        }
+
+    # 1) فحص حظر الجهاز (شامل عبر التطبيق والمتصفح — أجهزة التطوير مستثناة دائماً)
+    if not is_dev_device:
+        blk = get_active_device_block(
+            inst_id,
+            hardware_id=hw_id,
+            request=request,
+            net_ctx=net_ctx,
+        )
+        if blk:
+            return {
+                'boot_allowed': False,
+                'code': 'DEVICE_BLOCKED',
+                'title': 'هذا الجهاز محظور من استخدام المنصة',
+                'message': f'تم إيقاف هذا الجهاز عن استخدام التطبيق والموقع من قِبل الإدارة: {blk.reason}',
+                'hardware_id': blk.fingerprint_hash if str(blk.fingerprint_hash).startswith('DEV-') else hw_id,
+                'is_maintenance_mode': bool(site_settings.is_maintenance_mode),
+                'can_admin_login': False,
+                'is_developer_device': False,
+            }
 
     # 1b) فحص حظر الحساب (حتى قبل عبور شاشة التحميل)
     resolved_user = _resolve_gate_user(request, user)
@@ -214,9 +280,10 @@ def evaluate_boot_security_gate(
             'hardware_id': hw_id,
             'is_maintenance_mode': bool(site_settings.is_maintenance_mode),
             'can_admin_login': False,
+            'is_developer_device': is_dev_device,
         }
 
-    if inst_id:
+    if inst_id and not is_dev_device:
         bound_dev = (
             RegisteredDevice.objects.select_related('user', 'user__security_profile')
             .filter(installation_id=inst_id)
@@ -239,10 +306,11 @@ def evaluate_boot_security_gate(
                     'hardware_id': hw_id,
                     'is_maintenance_mode': bool(site_settings.is_maintenance_mode),
                     'can_admin_login': False,
+                    'is_developer_device': False,
                 }
 
     # 2) فحص VPN / Proxy IP
-    if policy.block_vpn_connections and (merged_sig['vpn_interface_active'] or net_ctx.get('is_vpn_or_proxy')):
+    if not is_dev_device and policy.block_vpn_connections and (merged_sig['vpn_interface_active'] or net_ctx.get('is_vpn_or_proxy')):
         return {
             'boot_allowed': False,
             'code': 'VPN_DETECTED',
@@ -251,10 +319,11 @@ def evaluate_boot_security_gate(
             'hardware_id': hw_id,
             'is_maintenance_mode': bool(site_settings.is_maintenance_mode),
             'can_admin_login': False,
+            'is_developer_device': False,
         }
 
     # 3) فحص خيارات المطور وتصحيح USB (ADB)
-    if policy.block_developer_options and (merged_sig['developer_options_enabled'] or merged_sig['adb_enabled']):
+    if not is_dev_device and policy.block_developer_options and (merged_sig['developer_options_enabled'] or merged_sig['adb_enabled']):
         return {
             'boot_allowed': False,
             'code': 'DEV_OPTIONS_ENABLED',
@@ -263,10 +332,11 @@ def evaluate_boot_security_gate(
             'hardware_id': hw_id,
             'is_maintenance_mode': bool(site_settings.is_maintenance_mode),
             'can_admin_login': False,
+            'is_developer_device': False,
         }
 
     # 4) فحص توجيه البورتات أو DNS غير الطبيعي أو البروكسي المحلي
-    if policy.block_abnormal_dns_or_ports and (
+    if not is_dev_device and policy.block_abnormal_dns_or_ports and (
         merged_sig['proxy_detected']
         or merged_sig['port_forwarding_detected']
         or merged_sig['abnormal_dns_detected']
@@ -279,15 +349,16 @@ def evaluate_boot_security_gate(
             'hardware_id': hw_id,
             'is_maintenance_mode': bool(site_settings.is_maintenance_mode),
             'can_admin_login': False,
+            'is_developer_device': False,
         }
 
-    # 5) فحص وضع الصيانة العام (مع مراعاة الفئات المستهدفة والتخصيص الفردي)
+    # 5) فحص وضع الصيانة العام (مع مراعاة الفئات المستهدفة والتخصيص الفردي والمستخدم المحلول)
     from core.services.platform_controls import (
         get_effective_maintenance_for_user,
         is_admin_exempt,
     )
-    is_admin = is_admin_exempt(user)
-    eff_maint = get_effective_maintenance_for_user(user)
+    is_admin = is_admin_exempt(resolved_user)
+    eff_maint = get_effective_maintenance_for_user(resolved_user)
     if eff_maint.get('global_blocked') and not is_admin:
         return {
             'boot_allowed': False,
@@ -296,7 +367,8 @@ def evaluate_boot_security_gate(
             'message': eff_maint.get('global_message') or 'نقوم حالياً ببعض التحسينات والصيانة لخدمتكم بشكل أفضل. سنعود للعمل خلال وقت قصير.',
             'hardware_id': hw_id,
             'is_maintenance_mode': True,
-            'can_admin_login': can_admin_login,
+            'can_admin_login': can_admin_login or is_dev_device,
+            'is_developer_device': is_dev_device,
         }
 
     result = {
@@ -306,7 +378,8 @@ def evaluate_boot_security_gate(
         'message': '',
         'hardware_id': hw_id,
         'is_maintenance_mode': bool(eff_maint.get('global_blocked')),
-        'can_admin_login': can_admin_login,
+        'can_admin_login': can_admin_login or is_dev_device,
+        'is_developer_device': is_dev_device,
     }
     if request is not None and client_signals is None:
         request._cached_boot_security_gate = result

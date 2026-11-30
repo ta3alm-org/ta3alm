@@ -35,13 +35,28 @@ def compute_behavioral_risk(user, *, recent_signal_tag: str = '', risk_delta: in
     """
     نموذج التحليل السلوكي للمستخدم عبر تجميع الإشارات التاريخية واللحظية من السجلات والأجهزة والأحداث.
     """
+    from django.db.models import Q
+    from django.utils.dateparse import parse_datetime
+
     now = timezone.now()
+    last_1m = now - timedelta(minutes=1)
     last_15m = now - timedelta(minutes=15)
     last_1h = now - timedelta(hours=1)
     last_7d = now - timedelta(days=7)
 
     profile, _ = UserSecurityProfile.objects.get_or_create(user=user)
     policy = SecurityPolicyConfig.load()
+
+    prev_signals = profile.last_signals if isinstance(profile.last_signals, dict) else {}
+    risk_reset_at_raw = prev_signals.get('risk_reset_at')
+    reset_dt = parse_datetime(str(risk_reset_at_raw)) if risk_reset_at_raw else None
+    if reset_dt is not None:
+        if timezone.is_naive(reset_dt):
+            reset_dt = timezone.make_aware(reset_dt, timezone.get_current_timezone())
+        last_1m = max(last_1m, reset_dt)
+        last_15m = max(last_15m, reset_dt)
+        last_1h = max(last_1h, reset_dt)
+        last_7d = max(last_7d, reset_dt)
 
     failed_15m = DeviceActivity.objects.filter(
         user=user,
@@ -51,7 +66,7 @@ def compute_behavioral_risk(user, *, recent_signal_tag: str = '', risk_delta: in
 
     burst_1m = DeviceActivity.objects.filter(
         user=user,
-        created_at__gte=now - timedelta(minutes=1),
+        created_at__gte=last_1m,
     ).count()
 
     distinct_ips_1h = (
@@ -61,12 +76,16 @@ def compute_behavioral_risk(user, *, recent_signal_tag: str = '', risk_delta: in
         .count()
     )
 
-    open_high_events = DeviceSecurityEvent.objects.filter(
-        user=user,
-        investigation_status__in=('open', 'investigating'),
-        severity__in=('high', 'critical'),
-        created_at__gte=last_7d,
-    ).count()
+    open_high_events = (
+        DeviceSecurityEvent.objects.filter(
+            Q(details__buried__isnull=True) | Q(details__buried=False),
+            user=user,
+            investigation_status__in=('open', 'investigating'),
+            severity__in=('high', 'critical'),
+            created_at__gte=last_7d,
+        )
+        .count()
+    )
 
     blocked_devices_count = DeviceBlock.objects.filter(
         user=user,
@@ -132,7 +151,7 @@ def compute_behavioral_risk(user, *, recent_signal_tag: str = '', risk_delta: in
 
     profile.behavior_risk_score = score
     profile.behavior_risk_level = level
-    profile.last_signals = {
+    new_signals = {
         'reasons': reasons,
         'failed_15m': failed_15m,
         'burst_1m': burst_1m,
@@ -140,6 +159,9 @@ def compute_behavioral_risk(user, *, recent_signal_tag: str = '', risk_delta: in
         'open_high_events': open_high_events,
         'blocked_devices': blocked_devices_count,
     }
+    if risk_reset_at_raw:
+        new_signals['risk_reset_at'] = str(risk_reset_at_raw)
+    profile.last_signals = new_signals
     profile.save(update_fields=['behavior_risk_score', 'behavior_risk_level', 'last_signals', 'analyzed_at'])
 
     return {

@@ -172,6 +172,10 @@ def build_unified_devices_registry(
             entry['hardware_id'],
             *entry['installation_ids'],
         )
+        entry['is_developer_device'] = policy.is_developer_device(
+            entry['hardware_id'],
+            *entry['installation_ids'],
+        )
         entry['platform_labels'] = [
             'تطبيق أندرويد' if p == 'android_app' else ('متصفح ويب' if p == 'web_browser' else 'تطبيق iOS')
             for p in entry['platforms']
@@ -197,7 +201,9 @@ def build_unified_devices_registry(
             continue
         elif tf == 'maintenance_approved' and not entry['is_maintenance_approved']:
             continue
-        elif tf and tf not in ('blocked', 'multi_account', 'maintenance_approved', 'all') and entry['trust_status'] != tf:
+        elif tf == 'developer_devices' and not entry['is_developer_device']:
+            continue
+        elif tf and tf not in ('blocked', 'multi_account', 'maintenance_approved', 'developer_devices', 'all') and entry['trust_status'] != tf:
             continue
 
         result.append(entry)
