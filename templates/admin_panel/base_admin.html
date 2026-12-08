@@ -16,7 +16,7 @@
                 if (localStorage.getItem('ta3alm_admin_sidebar_collapsed') === '1') {
                     document.documentElement.classList.add('ap-sidebar-collapsed');
                 }
-            } catch (e) { }
+            } catch (e) {  }
         })();
     </script>
 
@@ -526,119 +526,100 @@
             </div>
         </div>
         <script>
-            (function () {
-                var STORE_KEY = 'ta3alm_lexis_history_v1';
-                var OPEN_KEY = 'ta3alm_lexis_open_v1';
-                var WELCOME_TEXT = 'أهلاً بك. أنا «ليكسيس» (Lexis)، مساعد إداري إرشادي للقراءة فقط. اسألني من أي مكان عن مكان أي شاشة أو زر ضمن صلاحيات حسابك الحالية وسأرشدك إليه بدقة، دون تنفيذ أي تغييرات على النظام.';
-                var openBtn = document.getElementById('lexisOpenBtn');
-                var fabBtn = document.getElementById('lexisFabBtn');
-                var drawer = document.getElementById('lexisDrawer');
-                var closeBtn = document.getElementById('lexisCloseBtn');
-                var clearBtn = document.getElementById('lexisClearBtn');
-                var chipsWrap = document.getElementById('lexisQuickChips');
-                var form = document.getElementById('lexisForm');
-                var input = document.getElementById('lexisInput');
-                var msgs = document.getElementById('lexisMessages');
-                var sendBtn = document.getElementById('lexisSendBtn');
-                if (!drawer || !form) return;
-                if (!drawer || !form || !msgs) return;
+                        (function () {
+                var                 E_KEY = 'ta3alm_lexis_history_v1';
+                            var OPEN_KEY = 'ta3alm_lexis_open_v1';
+                var WELCOME_TEXT = 'أهلاً بك. أنا «ليكسيس» (Lexis)، مساعد إداري إرشادي للقراءة فقط. اسألني من أي مكان عن مكان أي شاشة أو زر ضمن صلاحيات حسابك                الية وسأرشدك إليه بدقة، دون تنفيذ أي تغييرات على النظام                                var openBtn = document.getElementById                xisOpenBtn');
+                var fabBtn = document.g                ementById('lexisFabBtn');
+                var drawer = do                nt.getElementById('lexisDrawer');
+                var clo                n = document.getElementById('lexisCloseBtn');
+                              r clearBtn = document.getElementById('lexisClearB                ;
+                var chipsWrap = document.getEleme                Id('lexisQuickChips');
+                var form = doc                t.getElementById('lexisForm');
+                var inpu                do cument.getElementById('lexi                ut ');
+                var msgs = docume                etElementById('lexisMessages');
+                             var sendBtn = document.getElementById('lexisSendBtn');
+                if (!drawer || !form) ret                                  i f                         !form || !msgs) return;
 
-                function toggleDrawer(forceOpen) {
-                    var shouldOpen = typeof forceOpen === 'boolean' ? forceOpen : drawer.classList.contains('ap-hidden');
-                    if (shouldOpen) {
-                        drawer.classList.remove('ap-hidden');
-                        fabBtn.style.display = 'none';
-                        setTimeout(function () { input && input.focus(); }, 60);
+                                     toggleDrawer(forceOpen) {
+                                var shouldOpen =  t ypeof forceOpen === 'boolean' ? fo                    : drawer.                        ntains('ap-hidden');
+                                      ouldOpen) {
+                                       we                    assList.remove('ap-hid de                                                             fabBtn.style.display = 'none';
+                                        setTimeout(function () { input && inp                            },  60);
                     } else {
-                        drawer.classList.add('ap-hidden');
-                        fabBtn.style.display = 'flex';
+                                        dra wer.c la                        dd('ap-hidden');
+                        fabBtn.                    e.                    la y = 'flex';
                     }
-                    function loadHistory() {
-                        try {
-                            var raw = sessionStorage.getItem(STORE_KEY);
-                            var arr = raw ? JSON.parse(raw) : [];
-                            if (Array.isArray(arr) && arr.length) return arr;
-                        } catch (_) { }
-                        return [{ isUser: false, text: WELCOME_TEXT }];
-                    }
-                    if (openBtn) openBtn.addEventListener('click', function () { toggleDrawer(true); });
-                    if (fabBtn) fabBtn.addEventListener('click', function () { toggleDrawer(true); });
-                    if (closeBtn) closeBtn.addEventListener('click', function () { toggleDrawer(false); });
+                      function loadHistory() {
+                                         try {
+                             v ar raw = sessionStorage.ge                    m( STORE_KEY);
+                            var arr = raw  ?  JSON.parse(raw) : [];
+                                            if (Array.isArray (a                        && arr.length) return arr ;
+                                                                  catch (_) { }
+                        return [{ isUser: false, text                            E_TEXT  }];
+                                                             }
+                    if (openBtn) o pe                            EventListener('click', function () { togg                            (true); });
+                                                tn) fabBtn.addEventListener('clic                            tion () { toggleDrawer(true);                                             if (closeBtn) close                            ventListener('click', functi                            to ggleDraw er                                
 
-                    function appendBubble(text, isUser) {
-                        function saveHistory(arr) {
-                            try {
-                                sessionStorage.setItem(STORE_KEY, JSON.stringify(arr.slice(-30)));
-                            } catch (_) { }
-                        }
+                    function appen                                , isUser) {
+                                                      aveHistory(arr) {
+                                                                                                          sessi                                tItem(STORE_KEY, JSON.stringify(ar                                ));
+                            } catch                                                     }
 
-                        function createBubbleElement(text, isUser) {
-                            var div = document.createElement('div');
-                            div.style.padding = '9px 12px';
-                            div.style.borderRadius = '12px';
-                            div.style.lineHeight = '1.7';
-                            div.style.whiteSpace = 'pre-wrap';
-                            div.style.maxWidth = '92%';
-                            if (isUser) {
-                                div.style.alignSelf = 'flex-start';
-                                div.style.background = '#7b112c';
+                                                                function createBubbleEle                            t, isUser) {
+                                                var div = document.createE                            div');
+                                                                    div.style.padding = '9px 12p x'; 
+                                                d                            .borderRadius = '12px';
+                                                 div.sty                            eight = '1.7';
+                                                div.st                            whiteSpace = 'pre-wrap';
+                                                    div.style.maxW idth =  '                                                          if (isUser) {
+                                                                                div.style.alignSelf = 'flex-st                            ;
+                                                                 e.background = '#7b112c';
                                 div.style.color = '#fff';
-                            } else {
-                                div.style.alignSelf = 'flex-end';
-                                div.style.background = '#ffffff';
-                                div.style.border = '1px solid #eadce2';
-                                div.style.color = '#111827';
-                            }
-                            div.textContent = text;
-                            msgs.appendChild(div);
-                            msgs.scrollTop = msgs.scrollHeight;
-                            return div;
+                                                     } else {
+                                                         div.style.alignSelf = '                                                                                                       ckground = '#ffffff';
+                                 div .s                                    = '1px solid #eadce2';
+                                                        div.style.co lo r = '#111827';
+                                                    }
+                                                    div.textContent = text;
+                                                    msgs.appendChild                                                           msgs.scrollTop = msgs.scrollH eight ;
+                                                                                                                                   di v;
                         }
 
-                        form.addEventListener('submit', function (e) {
-                            e.preventDefault();
-                            var q = (input.value || '').trim();
-                            if (!q) return;
-                            appendBubble(q, true);
-                            input.value = '';
-                            var historyItems = loadHistory();
-                            historyItems.forEach(function (item) {
-                                createBubbleElement(item.text || '', !!item.isUser);
+                                                   rm.addEventListener(                                ,                             tion (e ) {
+                                                      e.preventDefault();
+                              var q = (i                            .v alue || '').trim();
+                            if  ( !q) return;
+                                                     appendBubble(q, true);
+                              input.value = '';
+                                                     var historyItems = loadHistory();
+                                                      historyItems.forEach(function (item) {
+                                                        createBu                                ent(item.text || '',                                 sUser);
                             });
-                            msgs.scrollTop = msgs.scrollHeight;
+                                                                            msgs.scrollTo p                                 crollHeight;
 
-                            function toggleDrawer(forceOpen) {
-                                var shouldOpen = typeof forceOpen === 'boolean' ? forceOpen : drawer.classList.contains('ap-hidden');
-                                if (shouldOpen) {
-                                    drawer.classList.remove('ap-hidden');
-                                    fabBtn.style.display = 'none';
-                                    try { sessionStorage.setItem(OPEN_KEY, '1'); } catch (_) { }
-                                    msgs.scrollTop = msgs.scrollHeight;
-                                    setTimeout(function () { input && input.focus(); }, 60);
-                                } else {
-                                    drawer.classList.add('ap-hidden');
-                                    fabBtn.style.display = 'flex';
-                                    try { sessionStorage.setItem(OPEN_KEY, '0'); } catch (_) { }
-                                }
-                            }
-
-                            try {
-                                if (sessionStorage.getItem(OPEN_KEY) === '1') {
+                                                     function toggleDrawer(forceOpe                                                             var shouldOpen =                                 orceOpen === 'boolean' ? fo                                : drawer.classList.contains('a                                ') ;
+                                                        if (shouldOpen) {
+                                                            drawer.classList.remove('ap-hidden');
+                                                            fabBtn.style.display = 'none';
+                                                            try { sessionStorage.setItem(                                , '1'); } catch (_) { }
+                                    msgs.scrollTo                                .scrollHeight;
+                                                              tTimeout(function () { input && input.focus()                                                                                          } else {
+                                                            drawer.classList                                        );
+                                                            fabBtn.style.display = 'flex';
+                                                                                    try { sessionStora                                        KEY, '0'); }                                                                       }
+                                                                              
+                                                          try {
+                                                            if (s ession St                                        m(OPEN_KEY) === '1') {
                                     toggleDrawer(true);
-                                }
+                                                            }
                             } catch (_) { }
 
-                            if (openBtn) openBtn.addEventListener('click', function () { toggleDrawer(); });
-                            if (fabBtn) fabBtn.addEventListener('click', function () { toggleDrawer(true); });
-                            if (closeBtn) closeBtn.addEventListener('click', function () { toggleDrawer(false); });
-                            if (clearBtn) clearBtn.addEventListener('click', function () {
-                                historyItems = [{ isUser: false, text: WELCOME_TEXT }];
-                                saveHistory(historyItems);
-                                msgs.innerHTML = '';
-                                createBubbleElement(WELCOME_TEXT, false);
-                            });
-
-                            function askQuestion(rawQ) {
+                            i                                        openBtn.addEventListener('cl                                        on () { toggleDrawer(); });
+                                                             abBtn) fabBtn.addEventListe                                    ck'                                    on () { toggleD ra we                                        
+                            if (closeBtn) closeBtn.addEventListe                                    ck'                                    on () { toggleDra we r(                                                                                                          tn) clearBtn.addEventListener('click                                    ion                             
+                                                                                  historyItems = [{ isUser: false, text: WE LCO ME                                                                  saveHistory(hist                                                                    msgs.innerHTML = '';
+                                                                                                        createBubbleElement(WELCOME_TEXT,  fal se                                                                                                                                          ncti                        on askQuesti) {
                                 var q = (rawQ || '').trim();
                                 if (!q || sendBtn.disabled) return;
                                 historyItems.push({ isUser: true, text: q });
