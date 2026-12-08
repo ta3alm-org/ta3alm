@@ -103,8 +103,7 @@
                 </div>
                 {% endif %}
 
-                {% if admin_perms.manage_support_chat or admin_perms.send_notifications or
-                admin_perms.manage_support_emails %}
+                {% if admin_perms.manage_support_chat or admin_perms.send_notifications or admin_perms.manage_support_emails %}
                 <div class="ap-nav-group">
                     <div class="ap-nav-group-label">التواصل والدعم</div>
                     {% if admin_perms.manage_support_chat %}
@@ -136,8 +135,7 @@
                 </div>
                 {% endif %}
 
-                {% if admin_perms.view_finance or admin_perms.manage_withdrawals or admin_perms.manage_manual_payments
-                %}
+                {% if admin_perms.view_finance or admin_perms.manage_withdrawals or admin_perms.manage_manual_payments %}
                 <div class="ap-nav-group">
                     <div class="ap-nav-group-label">المالية</div>
                     {% if admin_perms.view_finance %}
@@ -204,8 +202,7 @@
                 </div>
                 {% endif %}
 
-                {% if admin_perms.manage_staff or admin_perms.view_audit_log or admin_perms.manage_app_releases or
-                admin_perms.manage_platform_controls or is_owner %}
+                {% if admin_perms.manage_staff or admin_perms.view_audit_log or admin_perms.manage_app_releases or admin_perms.manage_platform_controls or is_owner %}
                 <div class="ap-nav-group">
                     <div class="ap-nav-group-label">النظام والحوكمة</div>
                     {% if admin_perms.manage_staff %}
@@ -251,8 +248,7 @@
             <div class="ap-sidebar-footer">
                 <div class="ap-sidebar-user">
                     <div class="ap-avatar">
-                        {{ request.user.first_name|slice:":1"|upper|default:"A" }}{{
-                        request.user.last_name|slice:":1"|upper }}
+                        {{ request.user.first_name|slice:":1"|upper|default:"A" }}{{ request.user.last_name|slice:":1"|upper }}
                     </div>
                     <div class="ap-sidebar-user-meta">
                         <div class="ap-sidebar-user-name">{{ request.user.get_full_name|default:request.user.email }}
@@ -311,8 +307,7 @@
                             class="ap-maint-pill {% if site_settings.is_maintenance_mode %}is-active{% endif %}"
                             title="{% if site_settings.is_maintenance_mode %}وضع الصيانة مفعّل — اضغط للإيقاف{% else %}تفعيل وضع الصيانة{% endif %}">
                             <i class="bi bi-tools"></i>
-                            <span data-topbar-maint-text>{% if site_settings.is_maintenance_mode %}الصيانة مفعّلة{% else
-                                %}وضع الصيانة{% endif %}</span>
+                            <span data-topbar-maint-text>{% if site_settings.is_maintenance_mode %}الصيانة مفعّلة{% else %}وضع الصيانة{% endif %}</span>
                         </button>
                     </form>
                     {% endif %}
@@ -330,8 +325,7 @@
                             <span class="ap-avatar" style="width:24px;height:24px;font-size:0.7rem;">
                                 {{ request.user.first_name|slice:":1"|upper|default:"A" }}
                             </span>
-                            <span class="ap-user-menu-name">{{
-                                request.user.get_full_name|default:request.user.email|truncatechars:18 }}</span>
+                            <span class="ap-user-menu-name">{{ request.user.get_full_name|default:request.user.email|truncatechars:18 }}</span>
                             <i class="bi bi-chevron-down ap-xs ap-muted"></i>
                         </button>
                         <div class="ap-dropdown-menu" role="menu">
@@ -453,227 +447,208 @@
 
     <div id="lexisWidgetWrap" style="position:fixed;bottom:18px;left:18px;z-index:1060;direction:rtl;">
         <button type="button" id="lexisFabBtn" aria-label="فتح المساعد ليكسيس"
-            style="display:flex;align-items:center;gap:8px;padding:11px 16px;border-radius:999px;border:1px solid rgba(212,175,55,0.45);background:linear-gradient(135deg,#5a0014,#8a1538);color:#fff;font-weight:800;font-size:0.9rem;box-shadow:0 12px 28px rgba(90,0,20,0.35);cursor:pointer;">
-            style="display:flex;align-items:center;gap:8px;padding:11px 16px;border-radius:999px;border:1px solid
-            rgba(212,175,55,0.55);background:linear-gradient(135deg,#5a0014,#8a1538);color:#fff;font-weight:800;font-size:0.9rem;box-shadow:0
-            12px 28px rgba(90,0,20,0.35);cursor:pointer;">
+            style="display:flex;align-items:center;gap:8px;padding:11px 16px;border-radius:999px;border:1px solid rgba(212,175,55,0.55);background:linear-gradient(135deg,#5a0014,#8a1538);color:#fff;font-weight:800;font-size:0.9rem;box-shadow:0 12px 28px rgba(90,0,20,0.35);cursor:pointer;">
             <i class="bi bi-stars" style="color:#f5d061;"></i>
             <span>ليكسيس • مساعد الإدارة</span>
         </button>
         <div id="lexisDrawer" class="ap-hidden" role="dialog" aria-modal="false" aria-label="المساعد الإرشادي ليكسيس"
-            style="width:min(380px,92vw);max-height:76vh;background:#ffffff;border:1px solid #e4d9de;border-radius:18px;box-shadow:0 20px 50px rgba(15,23,42,0.22);display:flex;flex-direction:column;overflow:hidden;margin-top:10px;">
-            style="width:min(390px,92vw);max-height:78vh;background:#ffffff;border:1px solid
-            #d4af37;border-radius:18px;box-shadow:0 20px 50px
-            rgba(15,23,42,0.25);display:flex;flex-direction:column;overflow:hidden;margin-top:10px;">
+            style="width:min(390px,92vw);max-height:78vh;background:#ffffff;border:1px solid #d4af37;border-radius:18px;box-shadow:0 20px 50px rgba(15,23,42,0.25);display:flex;flex-direction:column;overflow:hidden;margin-top:10px;">
             <div
                 style="padding:12px 14px;background:linear-gradient(135deg,#5a0014,#8a1538);color:#fff;display:flex;align-items:center;justify-content:space-between;gap:8px;">
                 <div>
                     <div style="font-weight:800;font-size:0.96rem;">ليكسيس (Lexis) — قراءة فقط</div>
-                    <div style="font-size:0.75rem;color:rgba(255,255,255,0.82);">إرشاد صارم حسب صلاحياتك بدون تنفيذ أي
-                        إجراءات</div>
+                    <div style="font-size:0.75rem;color:rgba(255,255,255,0.82);">إرشاد صارم حسب صلاحياتك بدون تنفيذ أي إجراءات</div>
                 </div>
-                <button type="button" id="lexisCloseBtn" class="ap-icon-btn"
-                    style="color:#fff;background:rgba(255,255,255,0.14);" aria-label="إغلاق ليكسيس">
-                    <i class="bi bi-x-lg"></i>
-                </button>
+                <div style="display:flex;align-items:center;gap:4px;">
+                    <button type="button" id="lexisClearBtn" class="ap-icon-btn"
+                        style="color:#fff;background:rgba(255,255,255,0.14);" title="مسح المحادثة"
+                        aria-label="مسح المحادثة">
+                        <i class="bi bi-trash3"></i>
+                    </button>
+                    <button type="button" id="lexisCloseBtn" class="ap-icon-btn"
+                        style="color:#fff;background:rgba(255,255,255,0.14);" title="تصغير النافذة"
+                        aria-label="إغلاق ليكسيس">
+                        <i class="bi bi-x-lg"></i>
+                    </button>
+                </div>
+            </div>
+            <div id="lexisQuickChips"
+                style="padding:8px 10px;background:#fff;border-bottom:1px solid #eadce2;display:flex;flex-wrap:wrap;gap:6px;">
+                <button type="button" data-lexis-q="صلاحياتي الحالية"
+                    style="font-size:0.76rem;padding:4px 9px;border-radius:999px;border:1px solid #dec9d1;background:#faf5f7;color:#5a0014;font-weight:700;cursor:pointer;">صلاحياتي الحالية</button>
+                <button type="button" data-lexis-q="فين اعتماد المعلمين؟"
+                    style="font-size:0.76rem;padding:4px 9px;border-radius:999px;border:1px solid #dec9d1;background:#faf5f7;color:#5a0014;font-weight:700;cursor:pointer;">فين اعتماد المعلمين؟</button>
+                <button type="button" data-lexis-q="فين الصيانة؟"
+                    style="font-size:0.76rem;padding:4px 9px;border-radius:999px;border:1px solid #dec9d1;background:#faf5f7;color:#5a0014;font-weight:700;cursor:pointer;">فين الصيانة؟</button>
+                <button type="button" data-lexis-q="فين شات الدعم؟"
+                    style="font-size:0.76rem;padding:4px 9px;border-radius:999px;border:1px solid #dec9d1;background:#faf5f7;color:#5a0014;font-weight:700;cursor:pointer;">فين شات الدعم؟</button>
             </div>
             <div id="lexisMessages"
-                style="padding:12px;overflow-y:auto;flex:1;min-height:220px;max-height:46vh;background:#faf7f8;display:flex;flex-direction:column;gap:8px;font-size:0.86rem;">
-                <div
-                    style="background:#fff;border:1px solid #eadce2;border-radius:12px;padding:10px 12px;line-height:1.7;color:#1f2937;">
-                    أهلاً بك. أنا <strong>ليكسيس (Lexis)</strong>، مساعد إداري إرشادي للقراءة فقط. اسألني عن مكان أي
-                    شاشة أو زر ضمن صلاحيات حسابك الحالية وسأرشدك إليه بدقة، دون تنفيذ أي تغييرات على النظام.
-                    <div style="display:flex;align-items:center;gap:4px;">
-                        <button type="button" id="lexisClearBtn" class="ap-icon-btn"
-                            style="color:#fff;background:rgba(255,255,255,0.14);" title="مسح المحادثة"
-                            aria-label="مسح المحادثة">
-                            <i class="bi bi-trash3"></i>
-                        </button>
-                        <button type="button" id="lexisCloseBtn" class="ap-icon-btn"
-                            style="color:#fff;background:rgba(255,255,255,0.14);" title="تصغير النافذة"
-                            aria-label="إغلاق ليكسيس">
-                            <i class="bi bi-x-lg"></i>
-                        </button>
-                    </div>
-                </div>
-                <div id="lexisQuickChips"
-                    style="padding:8px 10px;background:#fff;border-bottom:1px solid #eadce2;display:flex;flex-wrap:wrap;gap:6px;">
-                    <button type="button" data-lexis-q="صلاحياتي الحالية"
-                        style="font-size:0.76rem;padding:4px 9px;border-radius:999px;border:1px solid #dec9d1;background:#faf5f7;color:#5a0014;font-weight:700;cursor:pointer;">صلاحياتي
-                        الحالية</button>
-                    <button type="button" data-lexis-q="فين اعتماد المعلمين؟"
-                        style="font-size:0.76rem;padding:4px 9px;border-radius:999px;border:1px solid #dec9d1;background:#faf5f7;color:#5a0014;font-weight:700;cursor:pointer;">فين
-                        اعتماد المعلمين؟</button>
-                    <button type="button" data-lexis-q="فين الصيانة؟"
-                        style="font-size:0.76rem;padding:4px 9px;border-radius:999px;border:1px solid #dec9d1;background:#faf5f7;color:#5a0014;font-weight:700;cursor:pointer;">فين
-                        الصيانة؟</button>
-                    <button type="button" data-lexis-q="فين شات الدعم؟"
-                        style="font-size:0.76rem;padding:4px 9px;border-radius:999px;border:1px solid #dec9d1;background:#faf5f7;color:#5a0014;font-weight:700;cursor:pointer;">فين
-                        شات الدعم؟</button>
-                </div>
-                <div id="lexisMessages"
-                    style="padding:12px;overflow-y:auto;flex:1;min-height:220px;max-height:44vh;background:#faf7f8;display:flex;flex-direction:column;gap:8px;font-size:0.86rem;">
-                </div>
-                <form id="lexisForm"
-                    style="padding:10px;border-top:1px solid #eadce2;background:#fff;display:flex;gap:8px;">
-                    {% csrf_token %}
-                    <input type="text" id="lexisInput" class="ap-input" placeholder="اسأل ليكسيس عن مكان زر أو قسم..."
-                        required autocomplete="off" style="flex:1;font-size:0.86rem;">
-                    <button type="submit" id="lexisSendBtn" class="ap-btn ap-btn-primary ap-btn-sm">
-                        <i class="bi bi-send-fill"></i>
-                    </button>
-                </form>
+                style="padding:12px;overflow-y:auto;flex:1;min-height:220px;max-height:44vh;background:#faf7f8;display:flex;flex-direction:column;gap:8px;font-size:0.86rem;">
             </div>
+            <form id="lexisForm" data-no-spa
+                style="padding:10px;border-top:1px solid #eadce2;background:#fff;display:flex;gap:8px;">
+                {% csrf_token %}
+                <input type="text" id="lexisInput" class="ap-input" placeholder="اسأل ليكسيس عن مكان زر أو قسم..."
+                    required autocomplete="off" style="flex:1;font-size:0.86rem;">
+                <button type="submit" id="lexisSendBtn" class="ap-btn ap-btn-primary ap-btn-sm">
+                    <i class="bi bi-send-fill"></i>
+                </button>
+            </form>
         </div>
-        <script>
-                        (function () {
-                var                 E_KEY = 'ta3alm_lexis_history_v1';
-                            var OPEN_KEY = 'ta3alm_lexis_open_v1';
-                var WELCOME_TEXT = 'أهلاً بك. أنا «ليكسيس» (Lexis)، مساعد إداري إرشادي للقراءة فقط. اسألني من أي مكان عن مكان أي شاشة أو زر ضمن صلاحيات حسابك                الية وسأرشدك إليه بدقة، دون تنفيذ أي تغييرات على النظام                                var openBtn = document.getElementById                xisOpenBtn');
-                var fabBtn = document.g                ementById('lexisFabBtn');
-                var drawer = do                nt.getElementById('lexisDrawer');
-                var clo                n = document.getElementById('lexisCloseBtn');
-                              r clearBtn = document.getElementById('lexisClearB                ;
-                var chipsWrap = document.getEleme                Id('lexisQuickChips');
-                var form = doc                t.getElementById('lexisForm');
-                var inpu                do cument.getElementById('lexi                ut ');
-                var msgs = docume                etElementById('lexisMessages');
-                             var sendBtn = document.getElementById('lexisSendBtn');
-                if (!drawer || !form) ret                                  i f                         !form || !msgs) return;
+    </div>
+    <script>
+        (function () {
+            var STORE_KEY = 'ta3alm_lexis_history_v1';
+            var OPEN_KEY = 'ta3alm_lexis_open_v1';
+            var WELCOME_TEXT = 'أهلاً بك. أنا «ليكسيس» (Lexis)، مساعد إداري إرشادي للقراءة فقط. اسألني من أي مكان عن مكان أي شاشة أو زر ضمن صلاحيات حسابك الحالية وسأرشدك إليه بدقة، دون تنفيذ أي تغييرات على النظام.';
 
-                                     toggleDrawer(forceOpen) {
-                                var shouldOpen =  t ypeof forceOpen === 'boolean' ? fo                    : drawer.                        ntains('ap-hidden');
-                                      ouldOpen) {
-                                       we                    assList.remove('ap-hid de                                                             fabBtn.style.display = 'none';
-                                        setTimeout(function () { input && inp                            },  60);
-                    } else {
-                                        dra wer.c la                        dd('ap-hidden');
-                        fabBtn.                    e.                    la y = 'flex';
-                    }
-                      function loadHistory() {
-                                         try {
-                             v ar raw = sessionStorage.ge                    m( STORE_KEY);
-                            var arr = raw  ?  JSON.parse(raw) : [];
-                                            if (Array.isArray (a                        && arr.length) return arr ;
-                                                                  catch (_) { }
-                        return [{ isUser: false, text                            E_TEXT  }];
-                                                             }
-                    if (openBtn) o pe                            EventListener('click', function () { togg                            (true); });
-                                                tn) fabBtn.addEventListener('clic                            tion () { toggleDrawer(true);                                             if (closeBtn) close                            ventListener('click', functi                            to ggleDraw er                                
+            var openBtn = document.getElementById('lexisOpenBtn');
+            var fabBtn = document.getElementById('lexisFabBtn');
+            var drawer = document.getElementById('lexisDrawer');
+            var closeBtn = document.getElementById('lexisCloseBtn');
+            var clearBtn = document.getElementById('lexisClearBtn');
+            var chipsWrap = document.getElementById('lexisQuickChips');
+            var form = document.getElementById('lexisForm');
+            var input = document.getElementById('lexisInput');
+            var msgs = document.getElementById('lexisMessages');
+            var sendBtn = document.getElementById('lexisSendBtn');
+            if (!drawer || !form || !msgs) return;
 
-                    function appen                                , isUser) {
-                                                      aveHistory(arr) {
-                                                                                                          sessi                                tItem(STORE_KEY, JSON.stringify(ar                                ));
-                            } catch                                                     }
+            function loadHistory() {
+                try {
+                    var raw = sessionStorage.getItem(STORE_KEY);
+                    var arr = raw ? JSON.parse(raw) : [];
+                    if (Array.isArray(arr) && arr.length) return arr;
+                } catch (_) {}
+                return [{ isUser: false, text: WELCOME_TEXT }];
+            }
 
-                                                                function createBubbleEle                            t, isUser) {
-                                                var div = document.createE                            div');
-                                                                    div.style.padding = '9px 12p x'; 
-                                                d                            .borderRadius = '12px';
-                                                 div.sty                            eight = '1.7';
-                                                div.st                            whiteSpace = 'pre-wrap';
-                                                    div.style.maxW idth =  '                                                          if (isUser) {
-                                                                                div.style.alignSelf = 'flex-st                            ;
-                                                                 e.background = '#7b112c';
-                                div.style.color = '#fff';
-                                                     } else {
-                                                         div.style.alignSelf = '                                                                                                       ckground = '#ffffff';
-                                 div .s                                    = '1px solid #eadce2';
-                                                        div.style.co lo r = '#111827';
-                                                    }
-                                                    div.textContent = text;
-                                                    msgs.appendChild                                                           msgs.scrollTop = msgs.scrollH eight ;
-                                                                                                                                   di v;
-                        }
+            function saveHistory(arr) {
+                try {
+                    sessionStorage.setItem(STORE_KEY, JSON.stringify(arr));
+                } catch (_) {}
+            }
 
-                                                   rm.addEventListener(                                ,                             tion (e ) {
-                                                      e.preventDefault();
-                              var q = (i                            .v alue || '').trim();
-                            if  ( !q) return;
-                                                     appendBubble(q, true);
-                              input.value = '';
-                                                     var historyItems = loadHistory();
-                                                      historyItems.forEach(function (item) {
-                                                        createBu                                ent(item.text || '',                                 sUser);
-                            });
-                                                                            msgs.scrollTo p                                 crollHeight;
+            function createBubbleElement(text, isUser) {
+                var div = document.createElement('div');
+                div.style.padding = '9px 12px';
+                div.style.borderRadius = '12px';
+                div.style.lineHeight = '1.7';
+                div.style.whiteSpace = 'pre-wrap';
+                div.style.maxWidth = '92%';
+                if (isUser) {
+                    div.style.alignSelf = 'flex-start';
+                    div.style.background = '#7b112c';
+                    div.style.color = '#fff';
+                } else {
+                    div.style.alignSelf = 'flex-end';
+                    div.style.background = '#ffffff';
+                    div.style.border = '1px solid #eadce2';
+                    div.style.color = '#111827';
+                }
+                div.textContent = text;
+                msgs.appendChild(div);
+                msgs.scrollTop = msgs.scrollHeight;
+                return div;
+            }
 
-                                                     function toggleDrawer(forceOpe                                                             var shouldOpen =                                 orceOpen === 'boolean' ? fo                                : drawer.classList.contains('a                                ') ;
-                                                        if (shouldOpen) {
-                                                            drawer.classList.remove('ap-hidden');
-                                                            fabBtn.style.display = 'none';
-                                                            try { sessionStorage.setItem(                                , '1'); } catch (_) { }
-                                    msgs.scrollTo                                .scrollHeight;
-                                                              tTimeout(function () { input && input.focus()                                                                                          } else {
-                                                            drawer.classList                                        );
-                                                            fabBtn.style.display = 'flex';
-                                                                                    try { sessionStora                                        KEY, '0'); }                                                                       }
-                                                                              
-                                                          try {
-                                                            if (s ession St                                        m(OPEN_KEY) === '1') {
-                                    toggleDrawer(true);
-                                                            }
-                            } catch (_) { }
+            function toggleDrawer(forceOpen) {
+                var shouldOpen = typeof forceOpen === 'boolean'
+                    ? forceOpen
+                    : drawer.classList.contains('ap-hidden');
+                if (shouldOpen) {
+                    drawer.classList.remove('ap-hidden');
+                    if (fabBtn) fabBtn.style.display = 'none';
+                    try { sessionStorage.setItem(OPEN_KEY, '1'); } catch (_) {}
+                    msgs.scrollTop = msgs.scrollHeight;
+                    setTimeout(function () { if (input) input.focus(); }, 60);
+                } else {
+                    drawer.classList.add('ap-hidden');
+                    if (fabBtn) fabBtn.style.display = 'flex';
+                    try { sessionStorage.setItem(OPEN_KEY, '0'); } catch (_) {}
+                }
+            }
 
-                            i                                        openBtn.addEventListener('cl                                        on () { toggleDrawer(); });
-                                                             abBtn) fabBtn.addEventListe                                    ck'                                    on () { toggleD ra we                                        
-                            if (closeBtn) closeBtn.addEventListe                                    ck'                                    on () { toggleDra we r(                                                                                                          tn) clearBtn.addEventListener('click                                    ion                             
-                                                                                  historyItems = [{ isUser: false, text: WE LCO ME                                                                  saveHistory(hist                                                                    msgs.innerHTML = '';
-                                                                                                        createBubbleElement(WELCOME_TEXT,  fal se                                                                                                                                          ncti                        on askQuesti) {
-                                var q = (rawQ || '').trim();
-                                if (!q || sendBtn.disabled) return;
-                                historyItems.push({ isUser: true, text: q });
-                                saveHistory(historyItems);
-                                createBubbleElement(q, true);
-                                if (input) input.value = '';
-                                sendBtn.disabled = true;
-                                var thinking = appendBubble('جاري البحث ضمن صلاحياتك...', false);
-                                var thinking = createBubbleElement('جاري البحث ضمن صلاحياتك...', false);
-                                msgs.scrollTop = msgs.scrollHeight;
-                                var csrfInput = form.querySelector('input[name="csrfmiddlewaretoken"]');
-                                var csrf = csrfInput ? csrfInput.value : '';
-                                fetch("{% url 'admin_panel:lexis_ask' %}", {
-                                    method: 'POST',
-                                    headers: {
-                                        'Content-Type': 'application/json',
-                                        'X-CSRFToken': csrf,
-                                        'X-Requested-With': 'XMLHttpRequest'
-                                    },
-                                    body: JSON.stringify({
-                                        question: q,
-                                        current_path: window.location.pathname
-                                    })
-                                })
-                                    .then(function (r) { return r.json(); })
-                                    .then(function (data) {
-                                        thinking.textContent = (data && data.answer) ? data.answer : 'تعذر الحصول على إجابة حالياً.';
-                                        var ans = (data && data.answer) ? data.answer : 'تعذر الحصول على إجابة حالياً.';
-                                        thinking.textContent = ans;
-                                        historyItems.push({ isUser: false, text: ans });
-                                        saveHistory(historyItems);
-                                    })
-                                    .catch(function () {
-                                        thinking.textContent = 'حدث خطأ أثناء الاتصال بالمساعد ليكسيس.';
-                                    })
-                                    .finally(function () {
-                                        sendBtn.disabled = false;
-                                        msgs.scrollTop = msgs.scrollHeight;
-                                    });
-                            }
+            var historyItems = loadHistory();
+            historyItems.forEach(function (item) {
+                createBubbleElement(item.text || '', Boolean(item.isUser));
+            });
+            msgs.scrollTop = msgs.scrollHeight;
 
-                            if (chipsWrap) {
-                                chipsWrap.addEventListener('click', function (e) {
-                                    var btn = e.target.closest('[data-lexis-q]');
-                                    if (btn) askQuestion(btn.getAttribute('data-lexis-q'));
-                                });
-                            }
+            try {
+                if (sessionStorage.getItem(OPEN_KEY) === '1') {
+                    toggleDrawer(true);
+                }
+            } catch (_) {}
 
-                            form.addEventListener('submit', function (e) {
-                                e.preventDefault();
-                                askQuestion(input.value);
-                            });
-                        })();
-        </script>
+            if (openBtn) openBtn.addEventListener('click', function () { toggleDrawer(); });
+            if (fabBtn) fabBtn.addEventListener('click', function () { toggleDrawer(true); });
+            if (closeBtn) closeBtn.addEventListener('click', function () { toggleDrawer(false); });
+            if (clearBtn) {
+                clearBtn.addEventListener('click', function () {
+                    historyItems = [{ isUser: false, text: WELCOME_TEXT }];
+                    saveHistory(historyItems);
+                    msgs.innerHTML = '';
+                    createBubbleElement(WELCOME_TEXT, false);
+                });
+            }
+
+            function askQuestion(rawQ) {
+                var q = (rawQ || '').trim();
+                if (!q || !sendBtn || sendBtn.disabled) return;
+                historyItems.push({ isUser: true, text: q });
+                saveHistory(historyItems);
+                createBubbleElement(q, true);
+                if (input) input.value = '';
+                sendBtn.disabled = true;
+                var thinking = createBubbleElement('جاري البحث ضمن صلاحياتك...', false);
+                msgs.scrollTop = msgs.scrollHeight;
+
+                var csrfInput = form.querySelector('input[name="csrfmiddlewaretoken"]');
+                var csrf = csrfInput ? csrfInput.value : '';
+
+                fetch("{% url 'admin_panel:lexis_ask' %}", {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'X-CSRFToken': csrf,
+                        'X-Requested-With': 'XMLHttpRequest'
+                    },
+                    body: JSON.stringify({
+                        question: q,
+                        current_path: window.location.pathname
+                    })
+                })
+                    .then(function (r) { return r.json(); })
+                    .then(function (data) {
+                        var ans = (data && data.answer) ? data.answer : 'تعذر الحصول على إجابة حالياً.';
+                        thinking.textContent = ans;
+                        historyItems.push({ isUser: false, text: ans });
+                        saveHistory(historyItems);
+                    })
+                    .catch(function () {
+                        thinking.textContent = 'حدث خطأ أثناء الاتصال بالمساعد ليكسيس.';
+                    })
+                    .finally(function () {
+                        sendBtn.disabled = false;
+                        msgs.scrollTop = msgs.scrollHeight;
+                    });
+            }
+
+            if (chipsWrap) {
+                chipsWrap.addEventListener('click', function (e) {
+                    var btn = e.target.closest('[data-lexis-q]');
+                    if (btn) askQuestion(btn.getAttribute('data-lexis-q'));
+                });
+            }
+
+            form.addEventListener('submit', function (e) {
+                e.preventDefault();
+                askQuestion(input ? input.value : '');
+            });
+        })();
+    </script>
         <script src="{% static 'js/web_shield.js' %}"></script>
         <script type="module" src="{% static 'admin_panel/js/app.js' %}"></script>
         <div id="apExtraJs">{% block extra_js %}{% endblock %}</div>
