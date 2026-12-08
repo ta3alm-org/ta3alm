@@ -96,3 +96,4 @@ from api_v1.views.admin.notifications import (
     _extract_admin_notif_params,
 )
 from api_v1.views.admin.content_hub import AdminContentHubAPIView
+from api_v1.views.admin.lexis import AdminLexisAskAPIView

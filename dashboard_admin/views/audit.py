@@ -4,7 +4,7 @@ Extracted from dashboard_admin/views.py.
 
 from django.shortcuts import render
 from dashboard_admin.models import AuditLog
-from dashboard_admin.decorators import owner_required
+from dashboard_admin.decorators import admin_perm_required
 
 from django.template.loader import render_to_string
 
@@ -18,7 +18,7 @@ from dashboard_admin.views.ajax import (
 # ==========================================================
 # 10. سجل الأحداث (Audit Log)
 # ==========================================================
-@owner_required
+@admin_perm_required('view_audit_log', 'ليس لديك صلاحية عرض سجل الأحداث.')
 def audit_log(request):
     ctx = _base_context(request)
 

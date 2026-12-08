@@ -15,98 +15,118 @@
                         <div>
                             <span class="badge bg-warning text-dark fw-bold mb-2 px-3 py-2 rounded-pill">
                                 <i class="bi bi-file-earmark-check-fill me-1"></i>
-                                {% if LANGUAGE_CODE == 'en' %}Platform Terms{% else %}شروط الاستخدام{% endif %}
+                                {% if LANGUAGE_CODE == 'en' %}Platform Terms{% else %}شروط الاستخدام المعتمدة{% endif %}
                             </span>
                             <h1 class="h2 fw-bold mb-1">
-                                {% if LANGUAGE_CODE == 'en' %}Terms of Service — Ta3alm Platform{% else %}الشروط والأحكام — منصة تعلّم (Ta3alm){% endif %}
+                                {% if LANGUAGE_CODE == 'en' %}Full Terms of Service — Ta3alm Platform{% else %}الشروط والأحكام الكاملة — منصة تعلّم (Ta3alm){% endif %}
                             </h1>
                             <p class="mb-0 text-white-50 small">
-                                {% if LANGUAGE_CODE == 'en' %}Last updated: November 2026{% else %}آخر تحديث: نوفمبر 2026{% endif %}
+                                {% if LANGUAGE_CODE == 'en' %}Updated: Verification, Device Security, Chat Moderation, Payments & Maintenance{% else %}محدثة: التوثيق، أمن الأجهزة، ضوابط الشات، المدفوعات، والصيانة{% endif %}
                             </p>
                         </div>
-                        <a href="{% url 'privacy_policy' %}" class="btn btn-outline-warning btn-sm rounded-pill px-3 fw-bold">
+                        <a href="{% url 'privacy_policy' %}" class="btn btn-outline-light rounded-pill px-4 fw-bold">
                             <i class="bi bi-shield-lock me-1"></i>
                             {% if LANGUAGE_CODE == 'en' %}Privacy Policy{% else %}سياسة الخصوصية{% endif %}
                         </a>
                     </div>
                 </div>
 
-                <div class="card-body p-4 p-md-5 lh-lg">
-                    {% if LANGUAGE_CODE == 'en' %}
-                    <p class="lead text-muted mb-4">
-                        By creating an account or accessing <strong>Ta3alm</strong> (website or mobile application), you agree to comply with the following terms and conditions.
-                    </p>
+                <div class="card-body p-4 p-md-5 bg-white">
+                    <div class="vstack gap-4">
+                        <section class="p-4 rounded-4 bg-light border-start border-4 border-primary">
+                            <h2 class="h5 fw-bold text-primary mb-2">
+                                <i class="bi bi-person-badge me-2"></i>
+                                1. الأهلية، توثيق البيانات، والاستخدام الشخصي
+                            </h2>
+                            <ul class="mb-0 text-muted small vstack gap-2" style="line-height: 1.85;">
+                                <li>يتطلب إنشاء الحساب إدخال بيانات صحيحة وكاملة تشمل الاسم، رقم الهاتف، الرقم القومي الصحيح (14 رقماً)، واختيار النوع (ذكر / أنثى) بشكل إجباري، مع تفعيل البريد الإلكتروني برمز التحقق (OTP).</li>
+                                <li>الحساب شخصي بالكامل؛ يُحظر تماماً مشاركة بيانات الدخول أو رموز الجلسة أو تأجير الحساب للغير، ويتحمل صاحب الحساب كامل المسؤولية عن أي نشاط يصدر منه.</li>
+                                <li>يحق للإدارة إيقاف أو تعليق أي حساب يثبت تقديمه لبيانات مزورة أو منتحلة أو ناقصة لحين استكمال التوثيق.</li>
+                            </ul>
+                        </section>
 
-                    <h4 class="fw-bold text-primary mt-4 mb-2">1. Account Eligibility &amp; Responsibility</h4>
-                    <ul>
-                        <li>Users must provide accurate information during registration and select the appropriate role (Student, Teacher, or Assistant).</li>
-                        <li>Each account is strictly personal. Sharing login credentials, session tokens, or single-use lecture access codes with others is prohibited.</li>
-                    </ul>
+                        <section class="p-4 rounded-4 bg-light border-start border-4 border-dark">
+                            <h2 class="h5 fw-bold text-dark mb-2">
+                                <i class="bi bi-phone-flip me-2"></i>
+                                2. ربط الأجهزة وأمن الجلسات
+                            </h2>
+                            <ul class="mb-0 text-muted small vstack gap-2" style="line-height: 1.85;">
+                                <li>ترتبط جلسات المستخدم بعدد محدود من الأجهزة المعتمدة لمنع مشاركة الحسابات وحماية المحتوى التعليمي.</li>
+                                <li>يُحظر استخدام شبكات التمويه (VPN / Proxy)، أو تشغيل المنصة عبر محاكيات غير مصرح بها، أو تفعيل تصحيح USB (ADB) أو أدوات اعتراض الشبكة (MITM) أثناء المشاهدة أو أداء الاختبارات.</li>
+                                <li>تُعالج إشارات المخاطر السلوكية آلياً وقد تؤدي إلى إنهاء الجلسات أو تقييد الجهاز أو حظر الحساب؛ ويجوز للإدارة اعتماد أجهزة تطوير محددة للاختبار البرمجي.</li>
+                            </ul>
+                        </section>
 
-                    <h4 class="fw-bold text-primary mt-4 mb-2">2. Intellectual Property &amp; Anti-Piracy</h4>
-                    <ul>
-                        <li>All educational videos, PDFs, exams, and course materials published by teachers on Ta3alm remain the intellectual property of their respective teachers and the platform.</li>
-                        <li>Screen recording, downloading, copying, redistributing, or attempting to bypass application integrity and player protections is strictly forbidden and results in immediate permanent account suspension.</li>
-                    </ul>
+                        <section class="p-4 rounded-4 bg-light border-start border-4 border-danger">
+                            <h2 class="h5 fw-bold text-danger mb-2">
+                                <i class="bi bi-c-circle me-2"></i>
+                                3. الملكية الفكرية وحظر القرصنة والتصوير
+                            </h2>
+                            <ul class="mb-0 text-muted small vstack gap-2" style="line-height: 1.85;">
+                                <li>جميع المحاضرات المرئية، المذكرات (PDF)، والامتحانات مملوكة فكرياً للمعلمين ومنصة تعلّم.</li>
+                                <li>يُمنع منعاً باتاً تسجيل الشاشة، التقاط الصور، تحميل الفيديوهات بطرق غير مصرح بها، إزالة العلامة المائية، أو إعادة نشر أي جزء من المحتوى، ويعرض ذلك المخالف للحظر النهائي والمساءلة القانونية.</li>
+                            </ul>
+                        </section>
 
-                    <h4 class="fw-bold text-primary mt-4 mb-2">3. Subscriptions, Access Codes &amp; Payments</h4>
-                    <ul>
-                        <li>Course packages and center lecture access codes grant access strictly for the specified number of views or subscription duration.</li>
-                        <li>Manual payment requests are activated after verification by platform administration.</li>
-                        <li>Teachers are responsible for the accuracy and educational quality of the courses and exams they publish.</li>
-                    </ul>
+                        <section class="p-4 rounded-4 bg-light border-start border-4 border-warning">
+                            <h2 class="h5 fw-bold text-dark mb-2">
+                                <i class="bi bi-chat-square-quote me-2 text-warning"></i>
+                                4. ضوابط شات المجموعات ونظام العقوبات المتدرج (3 مخالفات)
+                            </h2>
+                            <ul class="mb-0 text-muted small vstack gap-2" style="line-height: 1.85;">
+                                <li>شات المجموعات مخصص للتفاعل العلمي والدراسي المحترم تحت إشراف المعلم والمساعدين.</li>
+                                <li>يُحظر إرسال أي ألفاظ قبيحة أو جنسية أو سباب أو تحرش أو تحايل بالزخرفة وتبديل الحروف، ويقوم النظام باعتراض الرسالة المخالفة آلياً ومنع وصولها للشات تماماً.</li>
+                                <li>تُطبق عقوبات متدرجة آلياً: <strong>المخالفة الأولى:</strong> إنذار مسجل + كتم عن الشات 30 دقيقة. <strong>المخالفة الثانية:</strong> كتم عن الشات 3 ساعات. <strong>المخالفة الثالثة:</strong> حظر الحساب من المنصة.</li>
+                            </ul>
+                        </section>
 
-                    <h4 class="fw-bold text-primary mt-4 mb-2">4. Acceptable Use &amp; Termination</h4>
-                    <p>
-                        We reserve the right to suspend or terminate any account that violates platform security, attempts reverse engineering/tampering, abuses exam systems, or infringes teachers' content rights.
-                    </p>
+                        <section class="p-4 rounded-4 bg-light border-start border-4 border-success">
+                            <h2 class="h5 fw-bold text-success mb-2">
+                                <i class="bi bi-credit-card-2-front me-2"></i>
+                                5. الاشتراكات، الأكواد، الدفع اليدوي، والعمولة
+                            </h2>
+                            <ul class="mb-0 text-muted small vstack gap-2" style="line-height: 1.85;">
+                                <li>تمنح أكواد المحاضرات والباقات حق الوصول بعدد المشاهدات أو المدة المحددة فقط، ولا يجوز استرداد قيمة الكود أو الباقة بعد التفعيل والبدء في استهلاك المحتوى.</li>
+                                <li>تُراجع طلبات الدفع اليدوي والإيصالات إدارياً قبل التفعيل، وتقديم إيصالات مزورة يعرض الحساب للحظر الفوري.</li>
+                                <li>تخضع مبيعات الباقات الأونلاين لنسبة عمولة المنصة المعلنة قبل إضافة صافي الأرباح لمحفظة المعلم.</li>
+                            </ul>
+                        </section>
 
-                    <h4 class="fw-bold text-primary mt-4 mb-2">5. Contact Information</h4>
-                    <p>
-                        For inquiries, disputes, or account support, please contact us at
-                        <a href="mailto:support@ta3alm.online" class="fw-bold">support@ta3alm.online</a>
-                        or via WhatsApp at <span dir="ltr">+201507200894</span>.
-                    </p>
-                    {% else %}
-                    <p class="lead text-muted mb-4">
-                        باستخدامك لموقع أو تطبيق <strong>منصة تعلّم (Ta3alm)</strong>، فإنك توافق على الالتزام بالشروط والأحكام التالية:
-                    </p>
+                        <section class="p-4 rounded-4 bg-light border-start border-4 border-info">
+                            <h2 class="h5 fw-bold text-dark mb-2">
+                                <i class="bi bi-mortarboard me-2 text-info"></i>
+                                6. التزامات المعلمين والمساعدين
+                            </h2>
+                            <ul class="mb-0 text-muted small vstack gap-2" style="line-height: 1.85;">
+                                <li>يلتزم المعلم بصحة وملاءمة المحتوى المرفوع، والالتزام بحدود الباقة (الطلاب، المجموعات، المساعدون) وبعدم نشر روابط مضللة أو مخالفة للقانون.</li>
+                                <li>يكون المعلم مسؤولاً عن تفويض المساعدين ومتابعة التزامهم بسرية بيانات الطلاب وأكواد التفعيل.</li>
+                            </ul>
+                        </section>
 
-                    <h4 class="fw-bold text-primary mt-4 mb-2">1. إنشاء الحساب ومسؤولية الاستخدام</h4>
-                    <ul>
-                        <li>يلتزم المستخدم بإدخال بيانات صحيحة عند التسجيل واختيار الصفة المناسبة (طالب، معلم، أو مساعد).</li>
-                        <li>الحساب شخصي بالكامل، ويُمنع مشاركة بيانات الدخول أو أكواد فتح المحاضرات مع أي أشخاص آخرين.</li>
-                    </ul>
+                        <section class="p-4 rounded-4 bg-light border-start border-4 border-secondary">
+                            <h2 class="h5 fw-bold text-dark mb-2">
+                                <i class="bi bi-tools me-2"></i>
+                                7. الصيانة الجزئية، إيقاف الميزات، وحق التظلم
+                            </h2>
+                            <ul class="mb-0 text-muted small vstack gap-2" style="line-height: 1.85;">
+                                <li>يحق لإدارة المنصة تفعيل الصيانة العامة أو الجزئية لأقسام محددة أو تعطيل خصائص معينة لأعمال التحديث أو التأمين دون مسؤولية عن فترات التوقف التقنية المخطط لها.</li>
+                                <li>يحق لأي مستخدم حُظر حسابه أو جهازه تسجيل الخروج (في حال حظر الحساب فقط) والتواصل المباشر مع الدعم الفني داخل التطبيق لتقديم التماس ومراجعة الحالة.</li>
+                            </ul>
+                        </section>
 
-                    <h4 class="fw-bold text-primary mt-4 mb-2">2. حقوق الملكية الفكرية ومنع القرصنة</h4>
-                    <ul>
-                        <li>جميع الفيديوهات والملفات والامتحانات والمواد العلمية مملوكة للمعلمين أصحاب المحتوى ولمنصة تعلّم.</li>
-                        <li>يُحظر تمامًا تصوير الشاشة أو تحميل المحاضرات أو إعادة نشرها أو محاولة فك تشفير المشغل أو تجاوز حمايات التطبيق، ويعرض ذلك الحساب للحظر الدائم والمساءلة القانونية.</li>
-                    </ul>
-
-                    <h4 class="fw-bold text-primary mt-4 mb-2">3. الاشتراكات والمدفوعات وأكواد المشاهدة</h4>
-                    <ul>
-                        <li>تمنح أكواد المحاضرات واشتراكات الحزم صلاحية المشاهدة وفق عدد المشاهدات أو المدة المحددة من المعلم فقط.</li>
-                        <li>طلبات الدفع اليدوي تُفعَّل بعد مراجعة إيصال التحويل من إدارة المنصة.</li>
-                        <li>يتحمل المعلم المسؤولية الكاملة عن المحتوى العلمي والاختبارات المنشورة تحت حسابه.</li>
-                    </ul>
-
-                    <h4 class="fw-bold text-primary mt-4 mb-2">4. إيقاف الحسابات المخالفة</h4>
-                    <p>
-                        تحتفظ إدارة المنصة بحق إيقاف أو حظر أي حساب يثبت مخالفته لقواعد الأمان، أو محاولة التلاعب بالتطبيق أو الامتحانات، أو التعدي على حقوق المعلمين.
-                    </p>
-
-                    <h4 class="fw-bold text-primary mt-4 mb-2">5. التواصل والدعم</h4>
-                    <p>
-                        لأي استفسار أو بلاغ بخصوص الشروط والأحكام، يمكنكم مراسلتنا على البريد الرسمي
-                        <a href="mailto:support@ta3alm.online" class="fw-bold">support@ta3alm.online</a>
-                        أو عبر واتساب على الرقم <span dir="ltr">+201507200894</span>.
-                    </p>
-                    {% endif %}
+                        <section class="p-4 rounded-4 bg-light border-start border-4 border-primary">
+                            <h2 class="h5 fw-bold text-primary mb-2">
+                                <i class="bi bi-file-text me-2"></i>
+                                8. التعديلات والقبول القانوني
+                            </h2>
+                            <p class="mb-0 text-muted small" style="line-height: 1.85;">
+                                يشكّل دخولك إلى موقع تعلّم أو استخدامك لتطبيق Android موافقة صريحة ومستمرة على هذه الشروط والأحكام وأي تحديثات تُنشر عليها مستقبلاً. للاستفسار الرسمي أو طلب حذف الحساب يمكنك التواصل عبر شات الدعم داخل التطبيق أو البريد الرسمي: <span class="fw-bold">support@ta3alm.online</span>.
+                            </p>
+                        </section>
+                    </div>
                 </div>
             </div>
         </div>
     </div>
 </div>
 {% endblock %}
-

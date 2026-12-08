@@ -19,14 +19,14 @@ from core.models import (
     ManualPayment,
     reconcile_teacher_wallet,
 )
-from dashboard_admin.models import AuditLog
+from dashboard_admin.models import AuditLog, get_user_admin_permissions
 from students.models import PackageEnrollment
 from teachers.models import (
     TeacherProfile,
     PaymentTransaction,
     WithdrawRequest,
 )
-from api_v1.permissions import IsPlatformFinance
+from api_v1.permissions import HasAdminPermission
 from api_v1.serializers import (
     WithdrawRequestSerializer,
     ManualPaymentSerializer,
@@ -36,7 +36,8 @@ from api_v1.serializers import (
 
 class AdminFinanceAPIView(APIView):
     """التقارير المالية، طلبات السحب، مبيعات الحزم، وطلبات الدفع اليدوي."""
-    permission_classes = [IsAuthenticated, IsPlatformFinance]
+    permission_classes = [IsAuthenticated, HasAdminPermission]
+    required_admin_permission = ('view_finance', 'manage_withdrawals', 'manage_manual_payments')
 
     def get(self, request):
         site_settings = SiteSetting.load()
@@ -93,7 +94,10 @@ class AdminFinanceAPIView(APIView):
         """تسديد/رفض طلب سحب، قبول/رفض طلب دفع يدوي، أو تحديث نسبة عمولة المنصة."""
         item_type = request.data.get('item_type')  # 'withdrawal' | 'manual_payment' | 'commission'
         action = request.data.get('action')
+        perms = get_user_admin_permissions(request.user)
         if item_type == 'commission' or action == 'update_commission':
+            if not perms.get('view_finance'):
+                return Response({'error': 'ليس لديك صلاحية تعديل عمولة المنصة.'}, status=status.HTTP_403_FORBIDDEN)
             raw_commission = request.data.get('platform_commission_percentage')
             try:
                 commission = int(raw_commission)
@@ -116,6 +120,8 @@ class AdminFinanceAPIView(APIView):
             })
 
         if item_type == 'withdrawal' or action in ('pay_withdrawal', 'reject_withdrawal'):
+            if not perms.get('manage_withdrawals'):
+                return Response({'error': 'ليس لديك صلاحية إدارة طلبات السحب.'}, status=status.HTTP_403_FORBIDDEN)
             from decimal import Decimal
             from teachers.models import Wallet
 
@@ -162,6 +168,8 @@ class AdminFinanceAPIView(APIView):
                 })
 
         if item_type == 'manual_payment':
+            if not perms.get('manage_manual_payments'):
+                return Response({'error': 'ليس لديك صلاحية إدارة طلبات الدفع اليدوي.'}, status=status.HTTP_403_FORBIDDEN)
             payment = get_object_or_404(ManualPayment, id=request.data.get('id'))
             if action == 'approve':
                 payment.status = 'approved'

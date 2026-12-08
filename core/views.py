@@ -141,7 +141,9 @@ def all_notifications(request):
 # 6. دليل المنصة والصفحات القانونية
 # ==========================================================
 def platform_guide(request):
-    return render(request, 'core/guide.html')
+    from core.services.platform_guide import get_guide_for_user
+    guide = get_guide_for_user(request.user)
+    return render(request, 'core/guide.html', {'guide': guide})
 
 
 def privacy_policy(request):

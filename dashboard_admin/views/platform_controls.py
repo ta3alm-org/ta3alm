@@ -22,7 +22,7 @@ from core.services.platform_controls import (
     save_maintenance_settings,
     save_user_override_settings,
 )
-from dashboard_admin.decorators import owner_required
+from dashboard_admin.decorators import admin_perm_required
 from dashboard_admin.models import AuditLog
 from dashboard_admin.views.ajax import (
     ajax_error,
@@ -42,7 +42,7 @@ def _group_features(features_registry):
     return grouped
 
 
-@owner_required
+@admin_perm_required('manage_platform_controls', 'ليس لديك صلاحية التحكم في وضع الصيانة وأزرار المنصة.')
 def platform_controls(request):
     ctx = _base_context(request)
 
@@ -307,7 +307,7 @@ def platform_controls(request):
     return render(request, 'admin_panel/platform_controls.html', ctx)
 
 
-@owner_required
+@admin_perm_required('manage_platform_controls', 'ليس لديك صلاحية التحكم في وضع الصيانة وأزرار المنصة.')
 def platform_controls_user_search(request):
     q = (request.GET.get('q') or '').strip()
     qs = User.objects.exclude(is_superuser=True).exclude(role='admin').order_by('-id')

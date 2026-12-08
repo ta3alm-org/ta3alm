@@ -2,6 +2,7 @@
 {% load i18n %}
 <!DOCTYPE html>
 <html lang="ar" dir="rtl">
+
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -15,17 +16,17 @@
                 if (localStorage.getItem('ta3alm_admin_sidebar_collapsed') === '1') {
                     document.documentElement.classList.add('ap-sidebar-collapsed');
                 }
-            } catch (e) {}
+            } catch (e) { }
         })();
     </script>
 
-    
+
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
 
-    
+
     <link rel="stylesheet" href="{% static 'admin_panel/css/tokens.css' %}">
     <link rel="stylesheet" href="{% static 'admin_panel/css/base.css' %}">
     <link rel="stylesheet" href="{% static 'admin_panel/css/layout.css' %}">
@@ -36,394 +37,665 @@
     <meta name="ap-extra-css-boundary" content="1">
     {% block extra_css %}{% endblock %}
 </head>
+
 <body data-page="{% block body_page %}{% endblock %}">
 
-<div class="ap-shell">
-    
-    <div class="ap-sidebar-backdrop" id="apSidebarBackdrop"></div>
+    <div class="ap-shell">
 
-    
-    <aside class="ap-sidebar" id="adminSidebar" aria-label="القائمة الرئيسية">
-        <div class="ap-sidebar-head">
-            <a href="{% url 'admin_panel:dashboard' %}" class="ap-brand">
-                <span class="ap-brand-mark"><i class="bi bi-shield-check"></i></span>
-                <span class="ap-brand-meta">
-                    <span class="ap-brand-title">تَعَلَّم</span>
-                    <span class="ap-brand-sub">إدارة المنصة</span>
-                </span>
-            </a>
-            <button type="button" class="ap-sidebar-collapse-btn" id="apSidebarCollapseBtn"
-                    aria-label="طي أو توسيع القائمة الجانبية" title="تصغير القائمة">
-                <i class="bi bi-layout-sidebar-inset-reverse"></i>
-            </button>
-            <button type="button" class="ap-icon-btn ap-sidebar-close-mobile" id="apSidebarCloseMobile"
-                    aria-label="إغلاق القائمة">
-                <i class="bi bi-x-lg"></i>
-            </button>
-        </div>
+        <div class="ap-sidebar-backdrop" id="apSidebarBackdrop"></div>
 
-        <nav class="ap-sidebar-scroll">
-            <div class="ap-nav-group">
-                <div class="ap-nav-group-label">نظرة عامة</div>
-                <a href="{% url 'admin_panel:dashboard' %}"
-                   class="ap-nav-link {% block nav_dashboard %}{% endblock %}"
-                   data-tooltip="لوحة القيادة">
-                    <i class="bi bi-grid-1x2"></i>
-                    <span class="ap-nav-label">لوحة القيادة</span>
-                </a>
-            </div>
 
-            {% if can_manage_users %}
-            <div class="ap-nav-group">
-                <div class="ap-nav-group-label">المستخدمون والأمان</div>
-                <a href="{% url 'admin_panel:manage_users' %}"
-                   class="ap-nav-link {% block nav_users %}{% endblock %}"
-                   data-tooltip="إدارة المستخدمين">
-                    <i class="bi bi-people"></i>
-                    <span class="ap-nav-label">إدارة المستخدمين</span>
-                </a>
-                <a href="{% url 'admin_panel:security_dashboard' %}"
-                   class="ap-nav-link {% block nav_security %}{% endblock %}"
-                   data-tooltip="مركز الأمان والحماية">
-                    <i class="bi bi-shield-lock"></i>
-                    <span class="ap-nav-label">مركز الأمان والحماية</span>
-                </a>
-                <a href="{% url 'admin_panel:error_reports' %}"
-                   class="ap-nav-link {% block nav_error_reports %}{% endblock %}"
-                   data-tooltip="الأخطاء التقنية">
-                    <i class="bi bi-bug"></i>
-                    <span class="ap-nav-label">الأخطاء التقنية</span>
-                    <span class="ap-nav-count{% if client_errors_unresolved_count <= 0 %} ap-hidden{% endif %}"
-                          data-nav-count="error_reports">{{ client_errors_unresolved_count }}</span>
-                </a>
-            </div>
-            {% endif %}
-
-            {% if can_manage_users or can_manage_support %}
-            <div class="ap-nav-group">
-                <div class="ap-nav-group-label">التواصل والدعم</div>
-                {% if can_manage_support %}
-                <a href="{% url 'admin_panel:support_chat' %}"
-                   class="ap-nav-link {% block nav_support_chat %}{% endblock %}"
-                   data-tooltip="شات الدعم المباشر">
-                    <i class="bi bi-chat-dots"></i>
-                    <span class="ap-nav-label">شات الدعم المباشر</span>
-                    <span class="ap-nav-count{% if support_chat_unread_count <= 0 %} ap-hidden{% endif %}"
-                          data-nav-count="support_chat">{{ support_chat_unread_count }}</span>
-                </a>
-                {% endif %}
-                {% if can_manage_users %}
-                <a href="{% url 'admin_panel:send_notifications' %}"
-                   class="ap-nav-link {% block nav_notifications %}{% endblock %}"
-                   data-tooltip="إرسال إشعارات">
-                    <i class="bi bi-bell"></i>
-                    <span class="ap-nav-label">إرسال إشعارات</span>
-                </a>
-                {% endif %}
-                {% if can_manage_support %}
-                <a href="{% url 'admin_panel:support_inbox' %}"
-                   class="ap-nav-link {% block nav_support_inbox %}{% endblock %}"
-                   data-tooltip="بريد الدعم (Zoho)">
-                    <i class="bi bi-envelope"></i>
-                    <span class="ap-nav-label">بريد الدعم (Zoho)</span>
-                    <span class="ap-nav-status-dot {% if zoho_connected %}is-online{% else %}is-offline{% endif %}"
-                          title="{% if zoho_connected %}متصل بـ Zoho{% else %}غير متصل{% endif %}"></span>
-                </a>
-                {% endif %}
-            </div>
-            {% endif %}
-
-            {% if can_view_finance %}
-            <div class="ap-nav-group">
-                <div class="ap-nav-group-label">المالية</div>
-                <a href="{% url 'admin_panel:finance_report' %}"
-                   class="ap-nav-link {% block nav_finance %}{% endblock %}"
-                   data-tooltip="التقارير المالية">
-                    <i class="bi bi-bar-chart-line"></i>
-                    <span class="ap-nav-label">التقارير المالية</span>
-                </a>
-                <a href="{% url 'admin_panel:withdrawals' %}"
-                   class="ap-nav-link {% block nav_withdrawals %}{% endblock %}"
-                   data-tooltip="طلبات السحب">
-                    <i class="bi bi-bank"></i>
-                    <span class="ap-nav-label">طلبات السحب</span>
-                </a>
-                <a href="{% url 'admin_panel:student_payments' %}"
-                   class="ap-nav-link {% block nav_sp %}{% endblock %}"
-                   data-tooltip="مبيعات الحزم">
-                    <i class="bi bi-bag-check"></i>
-                    <span class="ap-nav-label">مبيعات الحزم</span>
-                </a>
-                <a href="{% url 'admin_panel:manual_payments' %}"
-                   class="ap-nav-link {% block nav_mp %}{% endblock %}"
-                   data-tooltip="طلبات الدفع اليدوي">
-                    <i class="bi bi-wallet2"></i>
-                    <span class="ap-nav-label">طلبات الدفع اليدوي</span>
-                </a>
-            </div>
-            {% endif %}
-
-            {% if can_manage_plans or is_owner or can_manage_content %}
-            <div class="ap-nav-group">
-                <div class="ap-nav-group-label">المحتوى والباقات والمناهج</div>
-                {% if can_manage_content %}
-                <a href="{% url 'admin_panel:content_hub' %}"
-                   class="ap-nav-link {% block nav_content_hub %}{% endblock %}"
-                   data-tooltip="إدارة المجموعات والحزم">
-                    <i class="bi bi-collection-play"></i>
-                    <span class="ap-nav-label">المجموعات والحزم</span>
-                </a>
-                {% endif %}
-                {% if can_manage_plans %}
-                <a href="{% url 'admin_panel:manage_plans' %}"
-                   class="ap-nav-link {% block nav_plans %}{% endblock %}"
-                   data-tooltip="إدارة الباقات">
-                    <i class="bi bi-tags"></i>
-                    <span class="ap-nav-label">الباقات</span>
-                </a>
-                {% endif %}
-                {% if is_owner %}
-                <a href="{% url 'admin_panel:manage_curriculum' %}"
-                   class="ap-nav-link {% block nav_curriculum %}{% endblock %}"
-                   data-tooltip="المناهج والدروس">
-                    <i class="bi bi-journal-bookmark"></i>
-                    <span class="ap-nav-label">المناهج والدروس</span>
-                </a>
-                <a href="/admin/core/subject/" target="_blank" rel="noopener" data-no-spa
-                   class="ap-nav-link" data-tooltip="المواد الدراسية">
-                    <i class="bi bi-book"></i>
-                    <span class="ap-nav-label">المواد الدراسية</span>
-                </a>
-                {% endif %}
-            </div>
-            {% endif %}
-
-            {% if is_owner %}
-            <div class="ap-nav-group">
-                <div class="ap-nav-group-label">النظام والحوكمة</div>
-                <a href="{% url 'admin_panel:manage_staff' %}"
-                   class="ap-nav-link {% block nav_staff %}{% endblock %}"
-                   data-tooltip="فريق الإدارة">
-                    <i class="bi bi-person-badge"></i>
-                    <span class="ap-nav-label">فريق الإدارة</span>
-                </a>
-                <a href="{% url 'admin_panel:audit_log' %}"
-                   class="ap-nav-link {% block nav_audit %}{% endblock %}"
-                   data-tooltip="سجل الأحداث">
-                    <i class="bi bi-journal-text"></i>
-                    <span class="ap-nav-label">سجل الأحداث</span>
-                </a>
-                <a href="{% url 'admin_panel:app_release_settings' %}"
-                   class="ap-nav-link {% block nav_app_release %}{% endblock %}"
-                   data-tooltip="إصدارات التطبيق و APK">
-                    <i class="bi bi-phone"></i>
-                    <span class="ap-nav-label">إصدارات التطبيق و APK</span>
-                </a>
-                <a href="{% url 'admin_panel:platform_controls' %}"
-                   class="ap-nav-link {% block nav_platform_controls %}{% endblock %}"
-                   data-tooltip="الصيانة والتحكم بالميزات">
-                    <i class="bi bi-toggles"></i>
-                    <span class="ap-nav-label">الصيانة والتحكم بالميزات</span>
-                </a>
-                <a href="{% url 'admin:index' %}" data-no-spa
-                   class="ap-nav-link" data-tooltip="Django Admin">
-                    <i class="bi bi-sliders"></i>
-                    <span class="ap-nav-label">Django Admin</span>
-                </a>
-            </div>
-            {% endif %}
-        </nav>
-
-        <div class="ap-sidebar-footer">
-            <div class="ap-sidebar-user">
-                <div class="ap-avatar">
-                    {{ request.user.first_name|slice:":1"|upper|default:"A" }}{{ request.user.last_name|slice:":1"|upper }}
-                </div>
-                <div class="ap-sidebar-user-meta">
-                    <div class="ap-sidebar-user-name">{{ request.user.get_full_name|default:request.user.email }}</div>
-                    <div class="ap-sidebar-user-role">
-                        {% if request.user.is_superuser %}مالك المنصة
-                        {% elif admin_profile %}{{ admin_profile.get_admin_role_display }}
-                        {% else %}مسؤول{% endif %}
-                    </div>
-                </div>
-                <a href="{% url 'account_logout' %}" class="ap-icon-btn" title="تسجيل خروج" aria-label="تسجيل خروج" data-no-spa>
-                    <i class="bi bi-box-arrow-left"></i>
-                </a>
-            </div>
-        </div>
-    </aside>
-
-    
-    <div class="ap-workspace">
-        <header class="ap-topbar">
-            <div class="ap-topbar-start">
-                <button type="button" class="ap-topbar-icon-btn ap-mobile-menu-btn" id="apMobileMenuBtn"
-                        aria-label="فتح القائمة الجانبية">
-                    <i class="bi bi-list"></i>
-                </button>
-                <nav class="ap-breadcrumbs" aria-label="مسار التنقل">
-                    <a href="{% url 'admin_panel:dashboard' %}">لوحة الإدارة</a>
-                    {% block breadcrumb %}{% endblock %}
-                </nav>
-            </div>
-
-            <div class="ap-topbar-center">
-                <button type="button" class="ap-quickjump-trigger" id="apQuickJumpTrigger">
-                    <span class="ap-flex ap-items-center ap-gap-2">
-                        <i class="bi bi-search"></i>
-                        <span>انتقال سريع إلى صفحة...</span>
+        <aside class="ap-sidebar" id="adminSidebar" aria-label="القائمة الرئيسية">
+            <div class="ap-sidebar-head">
+                <a href="{% url 'admin_panel:dashboard' %}" class="ap-brand">
+                    <span class="ap-brand-mark"><i class="bi bi-shield-check"></i></span>
+                    <span class="ap-brand-meta">
+                        <span class="ap-brand-title">تَعَلَّم</span>
+                        <span class="ap-brand-sub">إدارة المنصة</span>
                     </span>
-                    <kbd class="ap-kbd">Ctrl K</kbd>
+                </a>
+                <button type="button" class="ap-sidebar-collapse-btn" id="apSidebarCollapseBtn"
+                    aria-label="طي أو توسيع القائمة الجانبية" title="تصغير القائمة">
+                    <i class="bi bi-layout-sidebar-inset-reverse"></i>
+                </button>
+                <button type="button" class="ap-icon-btn ap-sidebar-close-mobile" id="apSidebarCloseMobile"
+                    aria-label="إغلاق القائمة">
+                    <i class="bi bi-x-lg"></i>
                 </button>
             </div>
 
-            <div class="ap-topbar-end">
-                {% if is_owner %}
-                <form method="POST" action="{% url 'admin_panel:toggle_maintenance' %}"
-                      data-ajax-form data-maintenance-form="1"
-                      data-confirm="هل تريد تبديل حالة وضع الصيانة على المنصة بالكامل؟"
-                      data-confirm-title="وضع الصيانة"
-                      data-confirm-variant="warning">
-                    {% csrf_token %}
-                    <button type="submit" id="apTopbarMaintBtn"
+            <nav class="ap-sidebar-scroll">
+                <div class="ap-nav-group">
+                    <div class="ap-nav-group-label">نظرة عامة</div>
+                    <a href="{% url 'admin_panel:dashboard' %}"
+                        class="ap-nav-link {% block nav_dashboard %}{% endblock %}" data-tooltip="لوحة القيادة">
+                        <i class="bi bi-grid-1x2"></i>
+                        <span class="ap-nav-label">لوحة القيادة</span>
+                    </a>
+                </div>
+
+                {% if admin_perms.manage_users or admin_perms.manage_security or admin_perms.manage_error_reports %}
+                <div class="ap-nav-group">
+                    <div class="ap-nav-group-label">المستخدمون والأمان</div>
+                    {% if admin_perms.manage_users %}
+                    <a href="{% url 'admin_panel:manage_users' %}"
+                        class="ap-nav-link {% block nav_users %}{% endblock %}" data-tooltip="إدارة المستخدمين">
+                        <i class="bi bi-people"></i>
+                        <span class="ap-nav-label">إدارة المستخدمين</span>
+                    </a>
+                    {% endif %}
+                    {% if admin_perms.manage_security %}
+                    <a href="{% url 'admin_panel:security_dashboard' %}"
+                        class="ap-nav-link {% block nav_security %}{% endblock %}" data-tooltip="مركز الأمان والحماية">
+                        <i class="bi bi-shield-lock"></i>
+                        <span class="ap-nav-label">مركز الأمان والحماية</span>
+                    </a>
+                    {% endif %}
+                    {% if admin_perms.manage_error_reports %}
+                    <a href="{% url 'admin_panel:error_reports' %}"
+                        class="ap-nav-link {% block nav_error_reports %}{% endblock %}" data-tooltip="الأخطاء التقنية">
+                        <i class="bi bi-bug"></i>
+                        <span class="ap-nav-label">الأخطاء التقنية</span>
+                        <span class="ap-nav-count{% if client_errors_unresolved_count <= 0 %} ap-hidden{% endif %}"
+                            data-nav-count="error_reports">{{ client_errors_unresolved_count }}</span>
+                    </a>
+                    {% endif %}
+                </div>
+                {% endif %}
+
+                {% if admin_perms.manage_support_chat or admin_perms.send_notifications or
+                admin_perms.manage_support_emails %}
+                <div class="ap-nav-group">
+                    <div class="ap-nav-group-label">التواصل والدعم</div>
+                    {% if admin_perms.manage_support_chat %}
+                    <a href="{% url 'admin_panel:support_chat' %}"
+                        class="ap-nav-link {% block nav_support_chat %}{% endblock %}" data-tooltip="شات الدعم المباشر">
+                        <i class="bi bi-chat-dots"></i>
+                        <span class="ap-nav-label">شات الدعم المباشر</span>
+                        <span class="ap-nav-count{% if support_chat_unread_count <= 0 %} ap-hidden{% endif %}"
+                            data-nav-count="support_chat">{{ support_chat_unread_count }}</span>
+                    </a>
+                    {% endif %}
+                    {% if admin_perms.send_notifications %}
+                    <a href="{% url 'admin_panel:send_notifications' %}"
+                        class="ap-nav-link {% block nav_notifications %}{% endblock %}" data-tooltip="إرسال إشعارات">
+                        <i class="bi bi-bell"></i>
+                        <span class="ap-nav-label">إرسال إشعارات</span>
+                    </a>
+                    {% endif %}
+                    {% if admin_perms.manage_support_emails %}
+                    <a href="{% url 'admin_panel:support_inbox' %}"
+                        class="ap-nav-link {% block nav_support_inbox %}{% endblock %}"
+                        data-tooltip="بريد الدعم (Zoho)">
+                        <i class="bi bi-envelope"></i>
+                        <span class="ap-nav-label">بريد الدعم (Zoho)</span>
+                        <span class="ap-nav-status-dot {% if zoho_connected %}is-online{% else %}is-offline{% endif %}"
+                            title="{% if zoho_connected %}متصل بـ Zoho{% else %}غير متصل{% endif %}"></span>
+                    </a>
+                    {% endif %}
+                </div>
+                {% endif %}
+
+                {% if admin_perms.view_finance or admin_perms.manage_withdrawals or admin_perms.manage_manual_payments
+                %}
+                <div class="ap-nav-group">
+                    <div class="ap-nav-group-label">المالية</div>
+                    {% if admin_perms.view_finance %}
+                    <a href="{% url 'admin_panel:finance_report' %}"
+                        class="ap-nav-link {% block nav_finance %}{% endblock %}" data-tooltip="التقارير المالية">
+                        <i class="bi bi-bar-chart-line"></i>
+                        <span class="ap-nav-label">التقارير المالية</span>
+                    </a>
+                    {% endif %}
+                    {% if admin_perms.manage_withdrawals %}
+                    <a href="{% url 'admin_panel:withdrawals' %}"
+                        class="ap-nav-link {% block nav_withdrawals %}{% endblock %}" data-tooltip="طلبات السحب">
+                        <i class="bi bi-bank"></i>
+                        <span class="ap-nav-label">طلبات السحب</span>
+                    </a>
+                    {% endif %}
+                    {% if admin_perms.view_finance %}
+                    <a href="{% url 'admin_panel:student_payments' %}"
+                        class="ap-nav-link {% block nav_sp %}{% endblock %}" data-tooltip="مبيعات الحزم">
+                        <i class="bi bi-bag-check"></i>
+                        <span class="ap-nav-label">مبيعات الحزم</span>
+                    </a>
+                    {% endif %}
+                    {% if admin_perms.manage_manual_payments %}
+                    <a href="{% url 'admin_panel:manual_payments' %}"
+                        class="ap-nav-link {% block nav_mp %}{% endblock %}" data-tooltip="طلبات الدفع اليدوي">
+                        <i class="bi bi-wallet2"></i>
+                        <span class="ap-nav-label">طلبات الدفع اليدوي</span>
+                    </a>
+                    {% endif %}
+                </div>
+                {% endif %}
+
+                {% if admin_perms.manage_content or admin_perms.manage_plans or admin_perms.manage_curriculum %}
+                <div class="ap-nav-group">
+                    <div class="ap-nav-group-label">المحتوى والباقات والمناهج</div>
+                    {% if admin_perms.manage_content %}
+                    <a href="{% url 'admin_panel:content_hub' %}"
+                        class="ap-nav-link {% block nav_content_hub %}{% endblock %}"
+                        data-tooltip="إدارة المجموعات والحزم">
+                        <i class="bi bi-collection-play"></i>
+                        <span class="ap-nav-label">المجموعات والحزم</span>
+                    </a>
+                    {% endif %}
+                    {% if admin_perms.manage_plans %}
+                    <a href="{% url 'admin_panel:manage_plans' %}"
+                        class="ap-nav-link {% block nav_plans %}{% endblock %}" data-tooltip="إدارة الباقات">
+                        <i class="bi bi-tags"></i>
+                        <span class="ap-nav-label">الباقات</span>
+                    </a>
+                    {% endif %}
+                    {% if admin_perms.manage_curriculum %}
+                    <a href="{% url 'admin_panel:manage_curriculum' %}"
+                        class="ap-nav-link {% block nav_curriculum %}{% endblock %}" data-tooltip="المناهج والدروس">
+                        <i class="bi bi-journal-bookmark"></i>
+                        <span class="ap-nav-label">المناهج والدروس</span>
+                    </a>
+                    <a href="/admin/core/subject/" target="_blank" rel="noopener" data-no-spa class="ap-nav-link"
+                        data-tooltip="المواد الدراسية">
+                        <i class="bi bi-book"></i>
+                        <span class="ap-nav-label">المواد الدراسية</span>
+                    </a>
+                    {% endif %}
+                </div>
+                {% endif %}
+
+                {% if admin_perms.manage_staff or admin_perms.view_audit_log or admin_perms.manage_app_releases or
+                admin_perms.manage_platform_controls or is_owner %}
+                <div class="ap-nav-group">
+                    <div class="ap-nav-group-label">النظام والحوكمة</div>
+                    {% if admin_perms.manage_staff %}
+                    <a href="{% url 'admin_panel:manage_staff' %}"
+                        class="ap-nav-link {% block nav_staff %}{% endblock %}" data-tooltip="فريق الإدارة">
+                        <i class="bi bi-person-badge"></i>
+                        <span class="ap-nav-label">فريق الإدارة</span>
+                    </a>
+                    {% endif %}
+                    {% if admin_perms.view_audit_log %}
+                    <a href="{% url 'admin_panel:audit_log' %}" class="ap-nav-link {% block nav_audit %}{% endblock %}"
+                        data-tooltip="سجل الأحداث">
+                        <i class="bi bi-journal-text"></i>
+                        <span class="ap-nav-label">سجل الأحداث</span>
+                    </a>
+                    {% endif %}
+                    {% if admin_perms.manage_app_releases %}
+                    <a href="{% url 'admin_panel:app_release_settings' %}"
+                        class="ap-nav-link {% block nav_app_release %}{% endblock %}"
+                        data-tooltip="إصدارات التطبيق و APK">
+                        <i class="bi bi-phone"></i>
+                        <span class="ap-nav-label">إصدارات التطبيق و APK</span>
+                    </a>
+                    {% endif %}
+                    {% if admin_perms.manage_platform_controls %}
+                    <a href="{% url 'admin_panel:platform_controls' %}"
+                        class="ap-nav-link {% block nav_platform_controls %}{% endblock %}"
+                        data-tooltip="الصيانة والتحكم بالميزات">
+                        <i class="bi bi-toggles"></i>
+                        <span class="ap-nav-label">الصيانة والتحكم بالميزات</span>
+                    </a>
+                    {% endif %}
+                    {% if is_owner %}
+                    <a href="{% url 'admin:index' %}" data-no-spa class="ap-nav-link" data-tooltip="Django Admin">
+                        <i class="bi bi-sliders"></i>
+                        <span class="ap-nav-label">Django Admin</span>
+                    </a>
+                    {% endif %}
+                </div>
+                {% endif %}
+            </nav>
+
+            <div class="ap-sidebar-footer">
+                <div class="ap-sidebar-user">
+                    <div class="ap-avatar">
+                        {{ request.user.first_name|slice:":1"|upper|default:"A" }}{{
+                        request.user.last_name|slice:":1"|upper }}
+                    </div>
+                    <div class="ap-sidebar-user-meta">
+                        <div class="ap-sidebar-user-name">{{ request.user.get_full_name|default:request.user.email }}
+                        </div>
+                        <div class="ap-sidebar-user-role">
+                            {% if request.user.is_superuser %}مالك المنصة
+                            {% elif admin_profile %}{{ admin_profile.get_admin_role_display }}
+                            {% else %}مسؤول{% endif %}
+                        </div>
+                    </div>
+                    <a href="{% url 'account_logout' %}" class="ap-icon-btn" title="تسجيل خروج" aria-label="تسجيل خروج"
+                        data-no-spa>
+                        <i class="bi bi-box-arrow-left"></i>
+                    </a>
+                </div>
+            </div>
+        </aside>
+
+
+        <div class="ap-workspace">
+            <header class="ap-topbar">
+                <div class="ap-topbar-start">
+                    <button type="button" class="ap-topbar-icon-btn ap-mobile-menu-btn" id="apMobileMenuBtn"
+                        aria-label="فتح القائمة الجانبية">
+                        <i class="bi bi-list"></i>
+                    </button>
+                    <nav class="ap-breadcrumbs" aria-label="مسار التنقل">
+                        <a href="{% url 'admin_panel:dashboard' %}">لوحة الإدارة</a>
+                        {% block breadcrumb %}{% endblock %}
+                    </nav>
+                </div>
+
+                <div class="ap-topbar-center">
+                    <button type="button" class="ap-quickjump-trigger" id="apQuickJumpTrigger">
+                        <span class="ap-flex ap-items-center ap-gap-2">
+                            <i class="bi bi-search"></i>
+                            <span>انتقال سريع إلى صفحة...</span>
+                        </span>
+                        <kbd class="ap-kbd">Ctrl K</kbd>
+                    </button>
+                </div>
+
+                <div class="ap-topbar-end">
+                    <button type="button" id="lexisOpenBtn" class="ap-maint-pill"
+                        style="background:linear-gradient(135deg,#610018,#8A1538);color:#fff;border-color:transparent;"
+                        title="اسأل ليكسيس — المساعد الإرشادي للقراءة فقط">
+                        <i class="bi bi-robot"></i>
+                        <span>ليكسيس</span>
+                    </button>
+                    {% if admin_perms.manage_platform_controls %}
+                    <form method="POST" action="{% url 'admin_panel:toggle_maintenance' %}" data-ajax-form
+                        data-maintenance-form="1" data-confirm="هل تريد تبديل حالة وضع الصيانة على المنصة بالكامل؟"
+                        data-confirm-title="وضع الصيانة" data-confirm-variant="warning">
+                        {% csrf_token %}
+                        <button type="submit" id="apTopbarMaintBtn"
                             class="ap-maint-pill {% if site_settings.is_maintenance_mode %}is-active{% endif %}"
                             title="{% if site_settings.is_maintenance_mode %}وضع الصيانة مفعّل — اضغط للإيقاف{% else %}تفعيل وضع الصيانة{% endif %}">
-                        <i class="bi bi-tools"></i>
-                        <span data-topbar-maint-text>{% if site_settings.is_maintenance_mode %}الصيانة مفعّلة{% else %}وضع الصيانة{% endif %}</span>
-                    </button>
-                </form>
-                {% endif %}
-
-                <a href="{% url 'all_notifications' %}" class="ap-topbar-icon-btn" title="الإشعارات" aria-label="الإشعارات">
-                    <i class="bi bi-bell"></i>
-                    {% if unread_count %}
-                    <span class="ap-topbar-badge">{{ unread_count }}</span>
+                            <i class="bi bi-tools"></i>
+                            <span data-topbar-maint-text>{% if site_settings.is_maintenance_mode %}الصيانة مفعّلة{% else
+                                %}وضع الصيانة{% endif %}</span>
+                        </button>
+                    </form>
                     {% endif %}
-                </a>
 
-                <div class="ap-dropdown">
-                    <button type="button" class="ap-user-menu-btn" data-dropdown-trigger aria-expanded="false">
-                        <span class="ap-avatar" style="width:24px;height:24px;font-size:0.7rem;">
-                            {{ request.user.first_name|slice:":1"|upper|default:"A" }}
-                        </span>
-                        <span class="ap-user-menu-name">{{ request.user.get_full_name|default:request.user.email|truncatechars:18 }}</span>
-                        <i class="bi bi-chevron-down ap-xs ap-muted"></i>
-                    </button>
-                    <div class="ap-dropdown-menu" role="menu">
-                        <a href="{% url 'home' %}" target="_blank" rel="noopener" class="ap-dropdown-item">
-                            <i class="bi bi-globe"></i> فتح الموقع الرئيسي
-                        </a>
-                        {% if is_owner %}
-                        <a href="{% url 'admin_panel:app_release_settings' %}" class="ap-dropdown-item">
-                            <i class="bi bi-phone"></i> إعدادات التطبيق والـ APK
-                        </a>
-                        <a href="{% url 'admin_panel:manage_staff' %}" class="ap-dropdown-item">
-                            <i class="bi bi-person-badge"></i> فريق الإدارة
-                        </a>
+                    <a href="{% url 'all_notifications' %}" class="ap-topbar-icon-btn" title="الإشعارات"
+                        aria-label="الإشعارات">
+                        <i class="bi bi-bell"></i>
+                        {% if unread_count %}
+                        <span class="ap-topbar-badge">{{ unread_count }}</span>
                         {% endif %}
-                        <div class="ap-dropdown-sep"></div>
-                        <a href="{% url 'account_logout' %}" class="ap-dropdown-item is-danger" data-no-spa>
-                            <i class="bi bi-box-arrow-left"></i> تسجيل الخروج
-                        </a>
+                    </a>
+
+                    <div class="ap-dropdown">
+                        <button type="button" class="ap-user-menu-btn" data-dropdown-trigger aria-expanded="false">
+                            <span class="ap-avatar" style="width:24px;height:24px;font-size:0.7rem;">
+                                {{ request.user.first_name|slice:":1"|upper|default:"A" }}
+                            </span>
+                            <span class="ap-user-menu-name">{{
+                                request.user.get_full_name|default:request.user.email|truncatechars:18 }}</span>
+                            <i class="bi bi-chevron-down ap-xs ap-muted"></i>
+                        </button>
+                        <div class="ap-dropdown-menu" role="menu">
+                            <a href="{% url 'home' %}" target="_blank" rel="noopener" class="ap-dropdown-item">
+                                <i class="bi bi-globe"></i> فتح الموقع الرئيسي
+                            </a>
+                            {% if admin_perms.manage_app_releases %}
+                            <a href="{% url 'admin_panel:app_release_settings' %}" class="ap-dropdown-item">
+                                <i class="bi bi-phone"></i> إعدادات التطبيق والـ APK
+                            </a>
+                            {% endif %}
+                            {% if admin_perms.manage_staff %}
+                            <a href="{% url 'admin_panel:manage_staff' %}" class="ap-dropdown-item">
+                                <i class="bi bi-person-badge"></i> فريق الإدارة
+                            </a>
+                            {% endif %}
+                            <div class="ap-dropdown-sep"></div>
+                            <a href="{% url 'account_logout' %}" class="ap-dropdown-item is-danger" data-no-spa>
+                                <i class="bi bi-box-arrow-left"></i> تسجيل الخروج
+                            </a>
+                        </div>
                     </div>
                 </div>
-            </div>
-        </header>
+            </header>
 
-        <main class="ap-main">
-            <div class="ap-container">
-                {% if messages %}
-                <div id="apDjangoMessages" class="ap-hidden" aria-hidden="true">
-                    {% for msg in messages %}
-                    <div data-toast-msg="{{ msg }}" data-toast-tag="{{ msg.tags }}"></div>
-                    {% endfor %}
-                </div>
-                <noscript>
-                    <div class="ap-mb-4">
+            <main class="ap-main">
+                <div class="ap-container">
+                    {% if messages %}
+                    <div id="apDjangoMessages" class="ap-hidden" aria-hidden="true">
                         {% for msg in messages %}
-                        <div class="ap-banner ap-banner-{% if 'error' in msg.tags or 'danger' in msg.tags %}danger{% elif 'warning' in msg.tags %}warning{% elif 'success' in msg.tags %}success{% else %}info{% endif %} ap-mb-2">
-                            {{ msg }}
-                        </div>
+                        <div data-toast-msg="{{ msg }}" data-toast-tag="{{ msg.tags }}"></div>
                         {% endfor %}
                     </div>
-                </noscript>
-                {% endif %}
+                    <noscript>
+                        <div class="ap-mb-4">
+                            {% for msg in messages %}
+                            <div
+                                class="ap-banner ap-banner-{% if 'error' in msg.tags or 'danger' in msg.tags %}danger{% elif 'warning' in msg.tags %}warning{% elif 'success' in msg.tags %}success{% else %}info{% endif %} ap-mb-2">
+                                {{ msg }}
+                            </div>
+                            {% endfor %}
+                        </div>
+                    </noscript>
+                    {% endif %}
 
-                {% block content %}{% endblock %}
+                    {% block content %}{% endblock %}
+                </div>
+            </main>
+        </div>
+    </div>
+
+
+    <div id="apToastStack" class="ap-toast-stack" aria-live="polite" aria-atomic="true"></div>
+
+
+    <div class="ap-modal is-confirm" id="apConfirmModal" aria-hidden="true" role="dialog" aria-modal="true">
+        <div class="ap-overlay-backdrop" data-confirm-cancel></div>
+        <div class="ap-modal-dialog is-sm">
+            <div class="ap-modal-header">
+                <h3 class="ap-modal-title" data-confirm-title>تأكيد الإجراء</h3>
+                <button type="button" class="ap-icon-btn" data-confirm-cancel aria-label="إغلاق">
+                    <i class="bi bi-x-lg"></i>
+                </button>
             </div>
-        </main>
-    </div>
-</div>
-
-
-<div id="apToastStack" class="ap-toast-stack" aria-live="polite" aria-atomic="true"></div>
-
-
-<div class="ap-modal is-confirm" id="apConfirmModal" aria-hidden="true" role="dialog" aria-modal="true">
-    <div class="ap-overlay-backdrop" data-confirm-cancel></div>
-    <div class="ap-modal-dialog is-sm">
-        <div class="ap-modal-header">
-            <h3 class="ap-modal-title" data-confirm-title>تأكيد الإجراء</h3>
-            <button type="button" class="ap-icon-btn" data-confirm-cancel aria-label="إغلاق">
-                <i class="bi bi-x-lg"></i>
-            </button>
-        </div>
-        <div class="ap-modal-body">
-            <p class="ap-sm" style="margin:0;" data-confirm-message></p>
-            <div class="ap-field ap-mt-4 ap-hidden" data-confirm-prompt-wrap>
-                <label class="ap-label" data-confirm-prompt-label></label>
-                <textarea class="ap-textarea" rows="3" data-confirm-prompt-input></textarea>
+            <div class="ap-modal-body">
+                <p class="ap-sm" style="margin:0;" data-confirm-message></p>
+                <div class="ap-field ap-mt-4 ap-hidden" data-confirm-prompt-wrap>
+                    <label class="ap-label" data-confirm-prompt-label></label>
+                    <textarea class="ap-textarea" rows="3" data-confirm-prompt-input></textarea>
+                </div>
+            </div>
+            <div class="ap-modal-footer">
+                <button type="button" class="ap-btn ap-btn-secondary" data-confirm-cancel
+                    data-confirm-cancel-btn>إلغاء</button>
+                <button type="button" class="ap-btn ap-btn-primary" data-confirm-ok>تأكيد</button>
             </div>
         </div>
-        <div class="ap-modal-footer">
-            <button type="button" class="ap-btn ap-btn-secondary" data-confirm-cancel data-confirm-cancel-btn>إلغاء</button>
-            <button type="button" class="ap-btn ap-btn-primary" data-confirm-ok>تأكيد</button>
+    </div>
+
+
+    <div class="ap-modal" id="apLightboxModal" aria-hidden="true" role="dialog" aria-modal="true">
+        <div class="ap-overlay-backdrop" data-modal-close></div>
+        <div class="ap-modal-dialog is-lg">
+            <div class="ap-modal-header">
+                <h3 class="ap-modal-title" data-lightbox-title>معاينة المرفق</h3>
+                <button type="button" class="ap-icon-btn" data-modal-close aria-label="إغلاق">
+                    <i class="bi bi-x-lg"></i>
+                </button>
+            </div>
+            <div class="ap-modal-body" style="text-align:center;">
+                <img src="" alt="" class="ap-lightbox-img" data-lightbox-img>
+            </div>
+            <div class="ap-modal-footer">
+                <a href="#" target="_blank" rel="noopener" class="ap-btn ap-btn-secondary ap-btn-sm"
+                    data-lightbox-external>
+                    <i class="bi bi-box-arrow-up-left"></i> فتح في تبويب جديد
+                </a>
+                <button type="button" class="ap-btn ap-btn-primary ap-btn-sm" data-modal-close>إغلاق</button>
+            </div>
         </div>
     </div>
-</div>
 
 
-<div class="ap-modal" id="apLightboxModal" aria-hidden="true" role="dialog" aria-modal="true">
-    <div class="ap-overlay-backdrop" data-modal-close></div>
-    <div class="ap-modal-dialog is-lg">
-        <div class="ap-modal-header">
-            <h3 class="ap-modal-title" data-lightbox-title>معاينة المرفق</h3>
-            <button type="button" class="ap-icon-btn" data-modal-close aria-label="إغلاق">
-                <i class="bi bi-x-lg"></i>
-            </button>
-        </div>
-        <div class="ap-modal-body" style="text-align:center;">
-            <img src="" alt="" class="ap-lightbox-img" data-lightbox-img>
-        </div>
-        <div class="ap-modal-footer">
-            <a href="#" target="_blank" rel="noopener" class="ap-btn ap-btn-secondary ap-btn-sm" data-lightbox-external>
-                <i class="bi bi-box-arrow-up-left"></i> فتح في تبويب جديد
-            </a>
-            <button type="button" class="ap-btn ap-btn-primary ap-btn-sm" data-modal-close>إغلاق</button>
+    <div class="ap-modal" id="apQuickJumpModal" aria-hidden="true" role="dialog" aria-modal="true">
+        <div class="ap-overlay-backdrop" data-modal-close></div>
+        <div class="ap-modal-dialog is-sm">
+            <div class="ap-modal-header">
+                <h3 class="ap-modal-title"><i class="bi bi-command"></i> انتقال سريع</h3>
+                <button type="button" class="ap-icon-btn" data-modal-close aria-label="إغلاق">
+                    <i class="bi bi-x-lg"></i>
+                </button>
+            </div>
+            <div class="ap-modal-body">
+                <input type="text" id="apQuickJumpInput" class="ap-input" placeholder="اكتب اسم القسم..." autofocus>
+                <div id="apQuickJumpList" class="ap-cmd-list"></div>
+            </div>
         </div>
     </div>
-</div>
 
-
-<div class="ap-modal" id="apQuickJumpModal" aria-hidden="true" role="dialog" aria-modal="true">
-    <div class="ap-overlay-backdrop" data-modal-close></div>
-    <div class="ap-modal-dialog is-sm">
-        <div class="ap-modal-header">
-            <h3 class="ap-modal-title"><i class="bi bi-command"></i> انتقال سريع</h3>
-            <button type="button" class="ap-icon-btn" data-modal-close aria-label="إغلاق">
-                <i class="bi bi-x-lg"></i>
-            </button>
+    <div id="lexisWidgetWrap" style="position:fixed;bottom:18px;left:18px;z-index:1060;direction:rtl;">
+        <button type="button" id="lexisFabBtn" aria-label="فتح المساعد ليكسيس"
+            style="display:flex;align-items:center;gap:8px;padding:11px 16px;border-radius:999px;border:1px solid rgba(212,175,55,0.45);background:linear-gradient(135deg,#5a0014,#8a1538);color:#fff;font-weight:800;font-size:0.9rem;box-shadow:0 12px 28px rgba(90,0,20,0.35);cursor:pointer;">
+            style="display:flex;align-items:center;gap:8px;padding:11px 16px;border-radius:999px;border:1px solid
+            rgba(212,175,55,0.55);background:linear-gradient(135deg,#5a0014,#8a1538);color:#fff;font-weight:800;font-size:0.9rem;box-shadow:0
+            12px 28px rgba(90,0,20,0.35);cursor:pointer;">
+            <i class="bi bi-stars" style="color:#f5d061;"></i>
+            <span>ليكسيس • مساعد الإدارة</span>
+        </button>
+        <div id="lexisDrawer" class="ap-hidden" role="dialog" aria-modal="false" aria-label="المساعد الإرشادي ليكسيس"
+            style="width:min(380px,92vw);max-height:76vh;background:#ffffff;border:1px solid #e4d9de;border-radius:18px;box-shadow:0 20px 50px rgba(15,23,42,0.22);display:flex;flex-direction:column;overflow:hidden;margin-top:10px;">
+            style="width:min(390px,92vw);max-height:78vh;background:#ffffff;border:1px solid
+            #d4af37;border-radius:18px;box-shadow:0 20px 50px
+            rgba(15,23,42,0.25);display:flex;flex-direction:column;overflow:hidden;margin-top:10px;">
+            <div
+                style="padding:12px 14px;background:linear-gradient(135deg,#5a0014,#8a1538);color:#fff;display:flex;align-items:center;justify-content:space-between;gap:8px;">
+                <div>
+                    <div style="font-weight:800;font-size:0.96rem;">ليكسيس (Lexis) — قراءة فقط</div>
+                    <div style="font-size:0.75rem;color:rgba(255,255,255,0.82);">إرشاد صارم حسب صلاحياتك بدون تنفيذ أي
+                        إجراءات</div>
+                </div>
+                <button type="button" id="lexisCloseBtn" class="ap-icon-btn"
+                    style="color:#fff;background:rgba(255,255,255,0.14);" aria-label="إغلاق ليكسيس">
+                    <i class="bi bi-x-lg"></i>
+                </button>
+            </div>
+            <div id="lexisMessages"
+                style="padding:12px;overflow-y:auto;flex:1;min-height:220px;max-height:46vh;background:#faf7f8;display:flex;flex-direction:column;gap:8px;font-size:0.86rem;">
+                <div
+                    style="background:#fff;border:1px solid #eadce2;border-radius:12px;padding:10px 12px;line-height:1.7;color:#1f2937;">
+                    أهلاً بك. أنا <strong>ليكسيس (Lexis)</strong>، مساعد إداري إرشادي للقراءة فقط. اسألني عن مكان أي
+                    شاشة أو زر ضمن صلاحيات حسابك الحالية وسأرشدك إليه بدقة، دون تنفيذ أي تغييرات على النظام.
+                    <div style="display:flex;align-items:center;gap:4px;">
+                        <button type="button" id="lexisClearBtn" class="ap-icon-btn"
+                            style="color:#fff;background:rgba(255,255,255,0.14);" title="مسح المحادثة"
+                            aria-label="مسح المحادثة">
+                            <i class="bi bi-trash3"></i>
+                        </button>
+                        <button type="button" id="lexisCloseBtn" class="ap-icon-btn"
+                            style="color:#fff;background:rgba(255,255,255,0.14);" title="تصغير النافذة"
+                            aria-label="إغلاق ليكسيس">
+                            <i class="bi bi-x-lg"></i>
+                        </button>
+                    </div>
+                </div>
+                <div id="lexisQuickChips"
+                    style="padding:8px 10px;background:#fff;border-bottom:1px solid #eadce2;display:flex;flex-wrap:wrap;gap:6px;">
+                    <button type="button" data-lexis-q="صلاحياتي الحالية"
+                        style="font-size:0.76rem;padding:4px 9px;border-radius:999px;border:1px solid #dec9d1;background:#faf5f7;color:#5a0014;font-weight:700;cursor:pointer;">صلاحياتي
+                        الحالية</button>
+                    <button type="button" data-lexis-q="فين اعتماد المعلمين؟"
+                        style="font-size:0.76rem;padding:4px 9px;border-radius:999px;border:1px solid #dec9d1;background:#faf5f7;color:#5a0014;font-weight:700;cursor:pointer;">فين
+                        اعتماد المعلمين؟</button>
+                    <button type="button" data-lexis-q="فين الصيانة؟"
+                        style="font-size:0.76rem;padding:4px 9px;border-radius:999px;border:1px solid #dec9d1;background:#faf5f7;color:#5a0014;font-weight:700;cursor:pointer;">فين
+                        الصيانة؟</button>
+                    <button type="button" data-lexis-q="فين شات الدعم؟"
+                        style="font-size:0.76rem;padding:4px 9px;border-radius:999px;border:1px solid #dec9d1;background:#faf5f7;color:#5a0014;font-weight:700;cursor:pointer;">فين
+                        شات الدعم؟</button>
+                </div>
+                <div id="lexisMessages"
+                    style="padding:12px;overflow-y:auto;flex:1;min-height:220px;max-height:44vh;background:#faf7f8;display:flex;flex-direction:column;gap:8px;font-size:0.86rem;">
+                </div>
+                <form id="lexisForm"
+                    style="padding:10px;border-top:1px solid #eadce2;background:#fff;display:flex;gap:8px;">
+                    {% csrf_token %}
+                    <input type="text" id="lexisInput" class="ap-input" placeholder="اسأل ليكسيس عن مكان زر أو قسم..."
+                        required autocomplete="off" style="flex:1;font-size:0.86rem;">
+                    <button type="submit" id="lexisSendBtn" class="ap-btn ap-btn-primary ap-btn-sm">
+                        <i class="bi bi-send-fill"></i>
+                    </button>
+                </form>
+            </div>
         </div>
-        <div class="ap-modal-body">
-            <input type="text" id="apQuickJumpInput" class="ap-input" placeholder="اكتب اسم القسم..." autofocus>
-            <div id="apQuickJumpList" class="ap-cmd-list"></div>
-        </div>
-    </div>
-</div>
+        <script>
+            (function () {
+                var STORE_KEY = 'ta3alm_lexis_history_v1';
+                var OPEN_KEY = 'ta3alm_lexis_open_v1';
+                var WELCOME_TEXT = 'أهلاً بك. أنا «ليكسيس» (Lexis)، مساعد إداري إرشادي للقراءة فقط. اسألني من أي مكان عن مكان أي شاشة أو زر ضمن صلاحيات حسابك الحالية وسأرشدك إليه بدقة، دون تنفيذ أي تغييرات على النظام.';
+                var openBtn = document.getElementById('lexisOpenBtn');
+                var fabBtn = document.getElementById('lexisFabBtn');
+                var drawer = document.getElementById('lexisDrawer');
+                var closeBtn = document.getElementById('lexisCloseBtn');
+                var clearBtn = document.getElementById('lexisClearBtn');
+                var chipsWrap = document.getElementById('lexisQuickChips');
+                var form = document.getElementById('lexisForm');
+                var input = document.getElementById('lexisInput');
+                var msgs = document.getElementById('lexisMessages');
+                var sendBtn = document.getElementById('lexisSendBtn');
+                if (!drawer || !form) return;
+                if (!drawer || !form || !msgs) return;
 
-<script src="{% static 'js/web_shield.js' %}"></script>
-<script type="module" src="{% static 'admin_panel/js/app.js' %}"></script>
-<div id="apExtraJs">{% block extra_js %}{% endblock %}</div>
+                function toggleDrawer(forceOpen) {
+                    var shouldOpen = typeof forceOpen === 'boolean' ? forceOpen : drawer.classList.contains('ap-hidden');
+                    if (shouldOpen) {
+                        drawer.classList.remove('ap-hidden');
+                        fabBtn.style.display = 'none';
+                        setTimeout(function () { input && input.focus(); }, 60);
+                    } else {
+                        drawer.classList.add('ap-hidden');
+                        fabBtn.style.display = 'flex';
+                    }
+                    function loadHistory() {
+                        try {
+                            var raw = sessionStorage.getItem(STORE_KEY);
+                            var arr = raw ? JSON.parse(raw) : [];
+                            if (Array.isArray(arr) && arr.length) return arr;
+                        } catch (_) { }
+                        return [{ isUser: false, text: WELCOME_TEXT }];
+                    }
+                    if (openBtn) openBtn.addEventListener('click', function () { toggleDrawer(true); });
+                    if (fabBtn) fabBtn.addEventListener('click', function () { toggleDrawer(true); });
+                    if (closeBtn) closeBtn.addEventListener('click', function () { toggleDrawer(false); });
+
+                    function appendBubble(text, isUser) {
+                        function saveHistory(arr) {
+                            try {
+                                sessionStorage.setItem(STORE_KEY, JSON.stringify(arr.slice(-30)));
+                            } catch (_) { }
+                        }
+
+                        function createBubbleElement(text, isUser) {
+                            var div = document.createElement('div');
+                            div.style.padding = '9px 12px';
+                            div.style.borderRadius = '12px';
+                            div.style.lineHeight = '1.7';
+                            div.style.whiteSpace = 'pre-wrap';
+                            div.style.maxWidth = '92%';
+                            if (isUser) {
+                                div.style.alignSelf = 'flex-start';
+                                div.style.background = '#7b112c';
+                                div.style.color = '#fff';
+                            } else {
+                                div.style.alignSelf = 'flex-end';
+                                div.style.background = '#ffffff';
+                                div.style.border = '1px solid #eadce2';
+                                div.style.color = '#111827';
+                            }
+                            div.textContent = text;
+                            msgs.appendChild(div);
+                            msgs.scrollTop = msgs.scrollHeight;
+                            return div;
+                        }
+
+                        form.addEventListener('submit', function (e) {
+                            e.preventDefault();
+                            var q = (input.value || '').trim();
+                            if (!q) return;
+                            appendBubble(q, true);
+                            input.value = '';
+                            var historyItems = loadHistory();
+                            historyItems.forEach(function (item) {
+                                createBubbleElement(item.text || '', !!item.isUser);
+                            });
+                            msgs.scrollTop = msgs.scrollHeight;
+
+                            function toggleDrawer(forceOpen) {
+                                var shouldOpen = typeof forceOpen === 'boolean' ? forceOpen : drawer.classList.contains('ap-hidden');
+                                if (shouldOpen) {
+                                    drawer.classList.remove('ap-hidden');
+                                    fabBtn.style.display = 'none';
+                                    try { sessionStorage.setItem(OPEN_KEY, '1'); } catch (_) { }
+                                    msgs.scrollTop = msgs.scrollHeight;
+                                    setTimeout(function () { input && input.focus(); }, 60);
+                                } else {
+                                    drawer.classList.add('ap-hidden');
+                                    fabBtn.style.display = 'flex';
+                                    try { sessionStorage.setItem(OPEN_KEY, '0'); } catch (_) { }
+                                }
+                            }
+
+                            try {
+                                if (sessionStorage.getItem(OPEN_KEY) === '1') {
+                                    toggleDrawer(true);
+                                }
+                            } catch (_) { }
+
+                            if (openBtn) openBtn.addEventListener('click', function () { toggleDrawer(); });
+                            if (fabBtn) fabBtn.addEventListener('click', function () { toggleDrawer(true); });
+                            if (closeBtn) closeBtn.addEventListener('click', function () { toggleDrawer(false); });
+                            if (clearBtn) clearBtn.addEventListener('click', function () {
+                                historyItems = [{ isUser: false, text: WELCOME_TEXT }];
+                                saveHistory(historyItems);
+                                msgs.innerHTML = '';
+                                createBubbleElement(WELCOME_TEXT, false);
+                            });
+
+                            function askQuestion(rawQ) {
+                                var q = (rawQ || '').trim();
+                                if (!q || sendBtn.disabled) return;
+                                historyItems.push({ isUser: true, text: q });
+                                saveHistory(historyItems);
+                                createBubbleElement(q, true);
+                                if (input) input.value = '';
+                                sendBtn.disabled = true;
+                                var thinking = appendBubble('جاري البحث ضمن صلاحياتك...', false);
+                                var thinking = createBubbleElement('جاري البحث ضمن صلاحياتك...', false);
+                                msgs.scrollTop = msgs.scrollHeight;
+                                var csrfInput = form.querySelector('input[name="csrfmiddlewaretoken"]');
+                                var csrf = csrfInput ? csrfInput.value : '';
+                                fetch("{% url 'admin_panel:lexis_ask' %}", {
+                                    method: 'POST',
+                                    headers: {
+                                        'Content-Type': 'application/json',
+                                        'X-CSRFToken': csrf,
+                                        'X-Requested-With': 'XMLHttpRequest'
+                                    },
+                                    body: JSON.stringify({
+                                        question: q,
+                                        current_path: window.location.pathname
+                                    })
+                                })
+                                    .then(function (r) { return r.json(); })
+                                    .then(function (data) {
+                                        thinking.textContent = (data && data.answer) ? data.answer : 'تعذر الحصول على إجابة حالياً.';
+                                        var ans = (data && data.answer) ? data.answer : 'تعذر الحصول على إجابة حالياً.';
+                                        thinking.textContent = ans;
+                                        historyItems.push({ isUser: false, text: ans });
+                                        saveHistory(historyItems);
+                                    })
+                                    .catch(function () {
+                                        thinking.textContent = 'حدث خطأ أثناء الاتصال بالمساعد ليكسيس.';
+                                    })
+                                    .finally(function () {
+                                        sendBtn.disabled = false;
+                                        msgs.scrollTop = msgs.scrollHeight;
+                                    });
+                            }
+
+                            if (chipsWrap) {
+                                chipsWrap.addEventListener('click', function (e) {
+                                    var btn = e.target.closest('[data-lexis-q]');
+                                    if (btn) askQuestion(btn.getAttribute('data-lexis-q'));
+                                });
+                            }
+
+                            form.addEventListener('submit', function (e) {
+                                e.preventDefault();
+                                askQuestion(input.value);
+                            });
+                        })();
+        </script>
+        <script src="{% static 'js/web_shield.js' %}"></script>
+        <script type="module" src="{% static 'admin_panel/js/app.js' %}"></script>
+        <div id="apExtraJs">{% block extra_js %}{% endblock %}</div>
 </body>
+
 </html>

@@ -28,7 +28,7 @@ from api_v1.models import (
     SecurityPolicyConfig,
     UserSecurityProfile,
 )
-from api_v1.permissions import IsPlatformAdmin
+from api_v1.permissions import HasAdminPermission
 from api_v1.security_engine import (
     analyze_user_with_ai,
     bury_security_event,
@@ -52,7 +52,8 @@ User = get_user_model()
 
 class SecurityAdminActionAPIView(APIView):
     """إجراءات مسؤولي المنصة لإدارة حظر الأجهزة والجلسات والسياسات وتحليل السلوك والأحداث الأمنية."""
-    permission_classes = [IsPlatformAdmin]
+    permission_classes = [HasAdminPermission]
+    required_admin_permission = 'manage_security'
 
     def get(self, request):
         now = timezone.now()

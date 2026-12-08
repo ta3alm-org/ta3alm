@@ -11,22 +11,16 @@ from django.utils import timezone
 
 from api_v1.views_support import append_support_message, serialize_support_message
 from core.models import ClientErrorReport, SupportMessage, SupportThread
-from dashboard_admin.decorators import admin_required
+from dashboard_admin.decorators import admin_perm_required
 from dashboard_admin.models import AuditLog
 from dashboard_admin.views.ajax import ajax_error, ajax_success, is_ajax_request
 from dashboard_admin.views.base import _base_context
 
 
-@admin_required
+@admin_perm_required('manage_support_chat', 'ليس لديك صلاحية الوصول لمحادثات الدعم المباشر.')
 def admin_support_chat(request, thread_id=None):
     """إدارة محادثات الدعم المباشر والرد الفوري على الطلاب والمعلمين."""
     ctx = _base_context(request)
-    if not ctx['can_manage_support']:
-        msg = "ليس لديك صلاحية الوصول لمحادثات الدعم المباشر."
-        if is_ajax_request(request):
-            return ajax_error(msg, status=403)
-        messages.error(request, msg)
-        return redirect('admin_panel:dashboard')
 
     status_filter = str(request.GET.get('status') or '').strip().lower()
     search_query = str(request.GET.get('q') or '').strip()
@@ -249,16 +243,10 @@ def _get_error_report_stats():
     }
 
 
-@admin_required
+@admin_perm_required('manage_error_reports', 'ليس لديك صلاحية عرض تقارير الأخطاء التقنية.')
 def admin_error_reports(request):
     """عرض وإدارة تقارير الأخطاء التقنية المرسلة تلقائياً من أجهزة المستخدمين."""
     ctx = _base_context(request)
-    if not ctx['can_manage_users']:
-        msg = "ليس لديك صلاحية عرض تقارير الأخطاء التقنية."
-        if is_ajax_request(request):
-            return ajax_error(msg, status=403)
-        messages.error(request, msg)
-        return redirect('admin_panel:dashboard')
 
     if request.method == 'POST':
         action = str(request.POST.get('action') or '').strip().lower()

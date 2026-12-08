@@ -12,7 +12,7 @@ from django.template.loader import render_to_string
 
 from accounts.models import StudentProfile
 from core.constants import GRADE_CHOICES
-from dashboard_admin.decorators import admin_required
+from dashboard_admin.decorators import admin_perm_required
 from dashboard_admin.models import AuditLog
 from dashboard_admin.views.ajax import (
     ajax_error,
@@ -150,7 +150,7 @@ def _content_hub_context(request):
     return ctx
 
 
-@admin_required
+@admin_perm_required('manage_content', 'ليس لديك صلاحية إدارة المجموعات والباقات والمحتوى التعليمي.')
 def manage_content_hub(request):
     valid_grades = {code for code, _ in GRADE_CHOICES}
 
@@ -323,7 +323,7 @@ def _group_workspace_context(request, group):
     return ctx
 
 
-@admin_required
+@admin_perm_required('manage_content', 'ليس لديك صلاحية إدارة المجموعات والباقات والمحتوى التعليمي.')
 def admin_group_workspace(request, group_id):
     group = get_object_or_404(Group.objects.select_related('teacher__user', 'teacher__subject'), id=group_id)
     valid_grades = {code for code, _ in GRADE_CHOICES}
@@ -476,7 +476,7 @@ def _package_workspace_context(request, package):
     return ctx
 
 
-@admin_required
+@admin_perm_required('manage_content', 'ليس لديك صلاحية إدارة المجموعات والباقات والمحتوى التعليمي.')
 def admin_package_workspace(request, package_id):
     package = get_object_or_404(CoursePackage.objects.select_related('teacher__user', 'teacher__subject'), id=package_id)
     valid_grades = {code for code, _ in GRADE_CHOICES}

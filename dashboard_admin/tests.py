@@ -630,3 +630,49 @@ class AdminPanelRebuildTests(TestCase):
         self.assertTrue(nj['success'])
         self.assertEqual(nj['data']['recipient_count'], 1)
         self.assertIn('إشعار AJAX تجريبي', nj['data']['dispatches_html'])
+
+    def test_granular_custom_permissions_and_lexis_web(self):
+        from dashboard_admin.models import ALL_ADMIN_PERMISSION_KEYS
+
+        custom_user = User.objects.create_user(
+            username='custom_perm@example.com',
+            email='custom_perm@example.com',
+            password='Password123!',
+            first_name='مشرف',
+            last_name='مخصص',
+            role='admin',
+            is_staff=True,
+        )
+        AdminProfile.objects.create(
+            user=custom_user,
+            admin_role=AdminRole.MODERATOR,
+            is_active_admin=True,
+            custom_permissions={
+                k: (k in ('view_dashboard', 'manage_support_chat'))
+                for k in ALL_ADMIN_PERMISSION_KEYS
+            },
+        )
+        c = Client()
+        c.force_login(custom_user)
+
+        # Allowed support chat & dashboard
+        self.assertEqual(c.get(reverse('admin_panel:dashboard')).status_code, 200)
+        self.assertEqual(c.get(reverse('admin_panel:support_chat')).status_code, 200)
+
+        # Blocked manage_users and security_dashboard (403 on AJAX)
+        r_users = c.get(reverse('admin_panel:manage_users'), **AJAX_HEADERS)
+        self.assertEqual(r_users.status_code, 403)
+        r_sec = c.get(reverse('admin_panel:security_dashboard'), **AJAX_HEADERS)
+        self.assertEqual(r_sec.status_code, 403)
+
+        # Web Lexis endpoint returns strictly permission-bounded read-only response
+        r_lex = c.post(
+            reverse('admin_panel:lexis_ask'),
+            {'question': 'فين شات الدعم المباشر؟', 'current_path': '/ar/admin-panel/'},
+        )
+        self.assertEqual(r_lex.status_code, 200)
+        ldata = r_lex.json()
+        self.assertTrue(ldata['ok'])
+        self.assertTrue(ldata['read_only'])
+        self.assertIn('شات الدعم', ldata['answer'])
+        self.assertEqual(set(ldata['allowed_sections']), {'لوحة الإحصاءات الرئيسية', 'شات الدعم المباشر داخل المنصة'})

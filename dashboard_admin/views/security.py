@@ -12,7 +12,7 @@ from django.contrib.auth import get_user_model
 from django.db.models import Q
 from django.utils import timezone
 from dashboard_admin.models import AuditLog
-from dashboard_admin.decorators import moderator_required
+from dashboard_admin.decorators import admin_perm_required
 from django.urls import reverse
 
 from django.template.loader import render_to_string
@@ -175,7 +175,7 @@ def _build_security_dashboard_context(request):
 # ==========================================================
 # 10. مركز أمان الأجهزة ومكافحة الحسابات المشتركة والعبث
 # ==========================================================
-@moderator_required
+@admin_perm_required('manage_security', 'ليس لديك صلاحية إدارة مركز الأمان والأجهزة.')
 def security_dashboard(request):
     """لوحة مراقبة الأجهزة، المخاطر السلوكية، الحظر، والجلسات النشطة."""
     ctx = _build_security_dashboard_context(request)
@@ -196,7 +196,7 @@ def security_dashboard(request):
     return render(request, 'admin_panel/security_dashboard.html', ctx)
 
 
-@moderator_required
+@admin_perm_required('manage_security', 'ليس لديك صلاحية إدارة مركز الأمان والأجهزة.')
 def security_device_detail(request, device_id):
     """تفاصيل جهاز مسجّل: البصمات، تاريخ IP، الجلسات، النشاط، والأحداث الأمنية."""
     from api_v1.device_security_service import get_device_hardware_id, is_developer_device_request
@@ -235,7 +235,7 @@ def security_device_detail(request, device_id):
     return render(request, 'admin_panel/security_device_detail.html', ctx)
 
 
-@moderator_required
+@admin_perm_required('manage_security', 'ليس لديك صلاحية إدارة مركز الأمان والأجهزة.')
 def security_admin_action(request):
     """تنفيذ إجراءات الأمان الإدارية من لوحة التحكم (حظر، فك حظر، إبطال جلسة، سياسات، تحقيق)."""
     if request.method != 'POST':

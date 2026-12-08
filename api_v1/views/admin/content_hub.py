@@ -14,7 +14,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from accounts.models import StudentProfile
-from api_v1.permissions import IsPlatformAdmin
+from api_v1.permissions import HasAdminPermission
 from core.constants import GRADE_CHOICES
 from dashboard_admin.models import AuditLog
 from exams.models import Exam
@@ -51,7 +51,8 @@ def _find_student_profile(identifier: str):
 
 class AdminContentHubAPIView(APIView):
     """جلب وإدارة كل المعلمين والمجموعات والحزم الدراسية في المنصة من مكان واحد منظم."""
-    permission_classes = [IsAuthenticated, IsPlatformAdmin]
+    permission_classes = [IsAuthenticated, HasAdminPermission]
+    required_admin_permission = 'manage_content'
 
     def get(self, request):
         teacher_id = str(request.query_params.get('teacher_id') or '').strip()

@@ -4,6 +4,7 @@
             <tr>
                 <th>المسؤول</th>
                 <th>الدور</th>
+                <th>الصلاحيات الممنوحة</th>
                 <th>الحالة</th>
                 <th>عيَّنه</th>
                 <th>تاريخ التعيين</th>
@@ -11,7 +12,8 @@
             </tr>
         </thead>
         <tbody>
-            {% for s in staff_list %}
+            {% for row in staff_rows %}
+            {% with s=row.profile %}
             <tr>
                 <td>
                     <div class="ap-user-cell">
@@ -28,6 +30,9 @@
                     </span>
                 </td>
                 <td>
+                    <span class="ap-badge ap-badge-neutral">{{ row.enabled_count }} / {{ row.total_count }} صلاحية</span>
+                </td>
+                <td>
                     {% if s.is_active_admin %}
                     <span class="ap-badge ap-badge-success"><span class="ap-dot"></span>نشط</span>
                     {% else %}
@@ -38,6 +43,16 @@
                 <td class="ap-muted ap-sm">{{ s.appointed_at|date:"j M Y" }}</td>
                 <td class="ap-cell-actions">
                     <div class="ap-inline-flex ap-items-center ap-gap-1">
+                        <button type="button"
+                                class="ap-btn ap-btn-sm ap-btn-primary js-edit-staff-perms"
+                                data-profile-id="{{ s.id }}"
+                                data-staff-name="{{ s.user.get_full_name|default:s.user.email }}"
+                                data-admin-role="{{ s.admin_role }}"
+                                data-is-active="{% if s.is_active_admin %}1{% else %}0{% endif %}"
+                                data-perms="{{ row.effective_perms_json|escape }}"
+                                data-modal-open="editPermissionsModal">
+                            <i class="bi bi-key"></i> الصلاحيات
+                        </button>
                         <a href="{% url 'admin_panel:edit_user' s.user.id %}" class="ap-btn ap-btn-sm ap-btn-secondary" title="تعديل الإعدادات وكلمة المرور">
                             <i class="bi bi-gear"></i> إعدادات
                         </a>
@@ -57,9 +72,10 @@
                     </div>
                 </td>
             </tr>
+            {% endwith %}
             {% empty %}
             <tr>
-                <td colspan="6">
+                <td colspan="7">
                     <div class="ap-empty">
                         <i class="bi bi-people"></i>
                         <p class="ap-empty-title">لا يوجد مسؤولون مُعيَّنون بعد</p>

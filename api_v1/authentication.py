@@ -14,8 +14,8 @@ from rest_framework.authtoken.models import Token
 
 User = get_user_model()
 
-ACCESS_TOKEN_LIFETIME = timedelta(hours=12)
-REFRESH_TOKEN_LIFETIME = timedelta(days=30)
+ACCESS_TOKEN_LIFETIME = timedelta(days=7)
+REFRESH_TOKEN_LIFETIME = timedelta(days=90)
 JWT_ALGORITHM = 'HS256'
 
 
@@ -75,6 +75,14 @@ class JWTAndTokenAuthentication(authentication.BaseAuthentication):
     - Authorization: Token <drf_token_key>
     """
 
+    @staticmethod
+    def _allows_banned_or_blocked_support(request) -> bool:
+        path = getattr(request, 'path', '') or ''
+        return (
+            path.startswith('/api/v1/support/chat/')
+            or path.startswith('/api/v1/auth/logout/')
+        )
+
     def authenticate(self, request):
         auth_header = authentication.get_authorization_header(request).decode('utf-8').strip()
         if not auth_header:
@@ -85,6 +93,7 @@ class JWTAndTokenAuthentication(authentication.BaseAuthentication):
             return None
 
         scheme, raw_token = parts[0].lower(), parts[1].strip()
+        allow_banned_support = self._allows_banned_or_blocked_support(request)
 
         if scheme == 'bearer':
             # محاولة فك JWT أولاً، ولو كان DRF Token مرسلاً كـ Bearer نقبله أيضاً للتسهيل
@@ -95,7 +104,7 @@ class JWTAndTokenAuthentication(authentication.BaseAuthentication):
                     and len(cached) == 3
                     and cached[0] == raw_token
                     and cached[1] is not None
-                    and not cached[1].is_banned
+                    and (not cached[1].is_banned or allow_banned_support)
                 ):
                     user, payload = cached[1], cached[2]
                 else:
@@ -105,23 +114,26 @@ class JWTAndTokenAuthentication(authentication.BaseAuthentication):
                         user = User.objects.get(id=user_id, is_active=True)
                     except User.DoesNotExist:
                         raise exceptions.AuthenticationFailed('المستخدم غير موجود أو غير مفعل.')
-                    if user.is_banned:
+                    if user.is_banned and not allow_banned_support:
                         raise exceptions.PermissionDenied({
                             'error': 'تم حظر حسابك من قِبل إدارة المنصة.',
                             'detail': 'تم حظر حسابك من قِبل إدارة المنصة.',
                             'code': 'ACCOUNT_BANNED',
                             'is_banned': True,
                         })
-                self._enforce_device_and_session(request, user, payload)
+                if not allow_banned_support:
+                    self._enforce_device_and_session(request, user, payload)
                 return (user, payload)
             else:
-                user, token = self._authenticate_drf_token(raw_token)
-                self._enforce_device_and_session(request, user, None)
+                user, token = self._authenticate_drf_token(raw_token, allow_banned=allow_banned_support)
+                if not allow_banned_support:
+                    self._enforce_device_and_session(request, user, None)
                 return (user, token)
 
         if scheme == 'token':
-            user, token = self._authenticate_drf_token(raw_token)
-            self._enforce_device_and_session(request, user, None)
+            user, token = self._authenticate_drf_token(raw_token, allow_banned=allow_banned_support)
+            if not allow_banned_support:
+                self._enforce_device_and_session(request, user, None)
             return (user, token)
 
         return None
@@ -174,7 +186,7 @@ class JWTAndTokenAuthentication(authentication.BaseAuthentication):
                     'code': 'SESSION_REVOKED',
                 })
 
-    def _authenticate_drf_token(self, key: str):
+    def _authenticate_drf_token(self, key: str, *, allow_banned: bool = False):
         try:
             token = Token.objects.select_related('user').get(key=key)
         except Token.DoesNotExist:
@@ -183,7 +195,7 @@ class JWTAndTokenAuthentication(authentication.BaseAuthentication):
         if not token.user.is_active:
             raise exceptions.AuthenticationFailed('هذا الحساب غير مفعل.')
 
-        if token.user.is_banned:
+        if token.user.is_banned and not allow_banned:
             raise exceptions.PermissionDenied({
                 'error': 'تم حظر حسابك من قِبل إدارة المنصة.',
                 'detail': 'تم حظر حسابك من قِبل إدارة المنصة.',

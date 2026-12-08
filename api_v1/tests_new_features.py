@@ -941,5 +941,210 @@ class NewFeaturesTestSuite(TestCase):
         self.assertEqual(web_admin.get('/ar/admin-panel/security/?event_scope=buried').status_code, 200)
         self.assertEqual(web_admin.get(f'/ar/admin-panel/security/devices/{dev_device.id}/').status_code, 200)
 
+    def test_banned_account_and_blocked_device_support_chat_and_logout(self):
+        from api_v1.models import RegisteredDevice
+
+        self.student_user.is_banned = True
+        self.student_user.save(update_fields=['is_banned'])
+        student_hdr = self._auth_header(self.student_user)
+
+        # Normal protected endpoint stays blocked for banned account
+        r_dash = self.client.get('/api/v1/student/dashboard/', **student_hdr)
+        self.assertEqual(r_dash.status_code, 403)
+
+        # Support chat works for banned account (GET + POST)
+        r_chat_get = self.client.get('/api/v1/support/chat/', **student_hdr)
+        self.assertEqual(r_chat_get.status_code, 200)
+        r_chat_post = self.client.post(
+            '/api/v1/support/chat/',
+            {'body': 'التماس لفك الحظر من الحساب'},
+            format='json',
+            **student_hdr,
+        )
+        self.assertEqual(r_chat_post.status_code, 201)
+        self.assertTrue(SupportMessage.objects.filter(body__icontains='التماس لفك الحظر').exists())
+
+        # Banned account can still log out cleanly
+        r_logout = self.client.post('/api/v1/auth/logout/', {}, format='json', **student_hdr)
+        self.assertIn(r_logout.status_code, (200, 204))
+
+        # Blocked device (without valid session user) can still contact support via device headers
+        self.student_user.is_banned = False
+        self.student_user.save(update_fields=['is_banned'])
+        blk_install = 'blocked-dev-install-001'
+        blk_hw = 'blocked-dev-hw-001'
+        RegisteredDevice.objects.create(
+            user=self.student_user,
+            installation_id=blk_install,
+            current_fingerprint=blk_hw,
+            device_name='Test Phone',
+        )
+        DeviceBlock.objects.create(
+            user=self.student_user,
+            installation_id=blk_install,
+            fingerprint_hash=blk_hw,
+            reason='اختبار حظر الجهاز',
+            is_active=True,
+        )
+        dev_headers = {
+            'HTTP_X_INSTALLATION_ID': blk_install,
+            'HTTP_X_HARDWARE_ID': blk_hw,
+        }
+        r_dev_get = self.client.get('/api/v1/support/chat/', **dev_headers)
+        self.assertEqual(r_dev_get.status_code, 200)
+        r_dev_post = self.client.post(
+            '/api/v1/support/chat/',
+            {'body': 'رسالة دعم من جهاز محظور'},
+            format='json',
+            **dev_headers,
+        )
+        self.assertEqual(r_dev_post.status_code, 201)
+
+    def test_role_filtered_platform_guide(self):
+        # Guest
+        r_guest = self.client.get('/api/v1/public/guide/')
+        self.assertEqual(r_guest.status_code, 200)
+        self.assertEqual(r_guest.data['role'], 'guest')
+
+        # Student sees ONLY student guide
+        student_hdr = self._auth_header(self.student_user)
+        r_stu = self.client.get('/api/v1/public/guide/', **student_hdr)
+        self.assertEqual(r_stu.status_code, 200)
+        self.assertEqual(r_stu.data['role'], 'student')
+        self.assertTrue(all(sec['role'] == 'student' for sec in r_stu.data['sections']))
+
+        # Teacher sees ONLY teacher guide
+        teacher_hdr = self._auth_header(self.teacher_user)
+        r_tch = self.client.get('/api/v1/public/guide/', **teacher_hdr)
+        self.assertEqual(r_tch.status_code, 200)
+        self.assertEqual(r_tch.data['role'], 'teacher')
+        self.assertTrue(all(sec['role'] == 'teacher' for sec in r_tch.data['sections']))
+
+    def test_zoho_nested_message_detail_and_reply(self):
+        from unittest.mock import patch
+
+        admin_hdr = self._auth_header(self.admin_user)
+        fake_msg = {
+            'messageId': '998877',
+            'folderId': '1122',
+            'subject': 'مشكلة في الباقة',
+            'fromAddress': '&lt;parent@example.com&gt;',
+            'summary': 'تفاصيل مختصرة',
+        }
+        fake_detail = {
+            'status': {'code': 200},
+            'data': {
+                'messageId': '998877',
+                'content': '<style>.x{color:red;}</style><div>أهلاً <b>بالدعم</b><br>أحتاج مساعدة</div>',
+                'fromAddress': '"ولي الأمر" <parent@example.com>',
+            },
+        }
+        with patch('api_v1.views.admin.support.ZohoMailService') as MockZoho:
+            inst = MockZoho.return_value
+            inst.is_configured.return_value = True
+            inst.is_connected.return_value = True
+            inst.support_email = 'support@ta3alm.online'
+            inst.list_messages.return_value = {'data': [fake_msg]}
+            inst.get_message_content.return_value = fake_detail
+
+            r_detail = self.client.get('/api/v1/admin/support/?message_id=998877&folder_id=1122', **admin_hdr)
+            self.assertEqual(r_detail.status_code, 200)
+            detail = r_detail.data['message_detail']
+            self.assertIn('أهلاً بالدعم', detail['content_text'])
+            self.assertNotIn('color:red', detail['content_text'])
+            self.assertEqual(detail['replyToEmail'], 'parent@example.com')
+
+            r_reply = self.client.post(
+                '/api/v1/admin/support/',
+                {
+                    'action': 'reply',
+                    'to_email': 'parent@example.com',
+                    'subject': 'Re: مشكلة في الباقة',
+                    'content': 'تم الحل بنجاح',
+                    'message_id': '998877',
+                },
+                format='json',
+                **admin_hdr,
+            )
+            self.assertEqual(r_reply.status_code, 200)
+            inst.send_reply.assert_called_once()
+            reply_kwargs = inst.send_reply.call_args.kwargs
+            self.assertEqual(reply_kwargs['to_email'], 'parent@example.com')
+            self.assertEqual(reply_kwargs['subject'], 'Re: مشكلة في الباقة')
+            self.assertIn('تم الحل بنجاح', reply_kwargs['content'])
+            self.assertEqual(reply_kwargs['message_id'], '998877')
+
+    def test_granular_admin_permissions_and_lexis_read_only(self):
+        from dashboard_admin.models import AdminProfile, AdminRole
+
+        sub_admin = User.objects.create_user(
+            username='sub_mod@ta3alm.online',
+            email='sub_mod@ta3alm.online',
+            password='Password123!',
+            first_name='مشرف',
+            last_name='محدود',
+            phone='01099988877',
+            role='admin',
+            is_staff=True,
+        )
+        AdminProfile.objects.create(
+            user=sub_admin,
+            admin_role=AdminRole.MODERATOR,
+            is_active_admin=True,
+            custom_permissions={
+                'view_dashboard': True,
+                'manage_users': True,
+                'ban_users': False,
+                'delete_users': False,
+                'approve_teachers': False,
+                'manage_security': False,
+                'view_finance': False,
+                'manage_withdrawals': False,
+                'manage_staff': False,
+                'manage_plans': False,
+            },
+        )
+        sub_hdr = self._auth_header(sub_admin)
+
+        self.assertEqual(self.client.get('/api/v1/admin/dashboard/', **sub_hdr).status_code, 200)
+        self.assertEqual(self.client.get('/api/v1/admin/users/', **sub_hdr).status_code, 200)
+        self.assertEqual(self.client.get('/api/v1/admin/finance/', **sub_hdr).status_code, 403)
+        self.assertEqual(self.client.get('/api/v1/admin/plans-staff/', **sub_hdr).status_code, 403)
+
+        # Cannot ban when ban_users=False
+        r_ban = self.client.post(
+            '/api/v1/admin/users/',
+            {'action': 'ban', 'user_id': self.student_user.id},
+            format='json',
+            **sub_hdr,
+        )
+        self.assertEqual(r_ban.status_code, 403)
+        self.student_user.refresh_from_db()
+        self.assertFalse(self.student_user.is_banned)
+
+        # Lexis refuses action execution & refuses unauthorized sections
+        r_lex_ban = self.client.post(
+            '/api/v1/admin/lexis/ask/',
+            {'question': 'احظر الطالب ده دلوقتي'},
+            format='json',
+            **sub_hdr,
+        )
+        self.assertEqual(r_lex_ban.status_code, 200)
+        self.assertTrue(r_lex_ban.data['read_only'])
+        self.assertTrue(r_lex_ban.data['refused_action'])
+        self.assertEqual(r_lex_ban.data['assistant_name'], 'ليكسيس (Lexis)')
+        self.student_user.refresh_from_db()
+        self.assertFalse(self.student_user.is_banned)
+
+        r_lex_fin = self.client.post(
+            '/api/v1/admin/lexis/ask/',
+            {'question': 'فين زر طلبات السحب والماليات؟'},
+            format='json',
+            **sub_hdr,
+        )
+        self.assertEqual(r_lex_fin.status_code, 200)
+        self.assertNotIn('/admin-panel/finance/withdrawals/', r_lex_fin.data['answer'])
+
+
 
 

@@ -19,8 +19,8 @@ from teachers.models import (
 from accounts.models import StudentProfile
 from assistants.models import AssistantProfile
 from core.notifications_service import notify_user
-from dashboard_admin.models import AuditLog
-from dashboard_admin.decorators import moderator_required
+from dashboard_admin.models import AuditLog, get_user_admin_permissions
+from dashboard_admin.decorators import admin_perm_required
 from dashboard_admin.forms import (
     AdminUserEditForm,
     AdminTeacherEditForm,
@@ -44,7 +44,7 @@ User = get_user_model()
 # ==========================================================
 # 3. إدارة المستخدمين
 # ==========================================================
-@moderator_required
+@admin_perm_required('manage_users', 'ليس لديك صلاحية إدارة المستخدمين.')
 def manage_users(request):
     ctx = _base_context(request)
 
@@ -103,7 +103,7 @@ def manage_users(request):
 # ==========================================================
 # 4. إجراءات على المستخدم (حظر / رفع / حذف / تجديد)
 # ==========================================================
-@moderator_required
+@admin_perm_required('manage_users', 'ليس لديك صلاحية إدارة المستخدمين.')
 def user_action(request):
     if request.method != 'POST':
         if is_ajax_request(request):
@@ -130,13 +130,21 @@ def user_action(request):
         messages.error(request, msg)
         return redirect('admin_panel:manage_users')
 
-    # حماية: المشرف لا يستطيع حذف مستخدمين
-    requester_profile = getattr(request.user, 'admin_profile', None)
-    can_delete = request.user.is_superuser or (requester_profile and requester_profile.can_delete_users)
+    # حماية: فحص الصلاحيات الدقيقة لكل إجراء
+    user_perms = get_user_admin_permissions(request.user)
+    can_delete = bool(user_perms.get('delete_users'))
+    can_ban = bool(user_perms.get('ban_users'))
+    can_approve_teacher = bool(user_perms.get('approve_teachers'))
 
     extra_data = {'user_id': target.id, 'action': action}
 
     if action == 'ban':
+        if not can_ban:
+            msg = "ليس لديك صلاحية حظر المستخدمين."
+            if is_ajax_request(request):
+                return ajax_error(msg, status=403)
+            messages.error(request, msg)
+            return redirect('admin_panel:manage_users')
         target.is_banned = True
         target.save(update_fields=['is_banned'])
         AuditLog.log(request, AuditLog.ACTION_BAN,
@@ -149,6 +157,12 @@ def user_action(request):
         messages.warning(request, msg)
 
     elif action == 'unban':
+        if not can_ban:
+            msg = "ليس لديك صلاحية فك حظر المستخدمين."
+            if is_ajax_request(request):
+                return ajax_error(msg, status=403)
+            messages.error(request, msg)
+            return redirect('admin_panel:manage_users')
         target.is_banned = False
         target.save(update_fields=['is_banned'])
         AuditLog.log(request, AuditLog.ACTION_UNBAN,
@@ -179,6 +193,12 @@ def user_action(request):
             messages.error(request, msg)
 
     elif action == 'approve_teacher':
+        if not can_approve_teacher:
+            msg = "ليس لديك صلاحية اعتماد المعلمين."
+            if is_ajax_request(request):
+                return ajax_error(msg, status=403)
+            messages.error(request, msg)
+            return redirect('admin_panel:manage_users')
         if hasattr(target, 'teacher_profile'):
             tp = target.teacher_profile
             tp.is_approved = True
@@ -213,6 +233,12 @@ def user_action(request):
             return ajax_error("هذا المستخدم ليس معلماً.", status=400)
 
     elif action == 'unapprove_teacher':
+        if not can_approve_teacher:
+            msg = "ليس لديك صلاحية سحب اعتماد المعلمين."
+            if is_ajax_request(request):
+                return ajax_error(msg, status=403)
+            messages.error(request, msg)
+            return redirect('admin_panel:manage_users')
         if hasattr(target, 'teacher_profile'):
             tp = target.teacher_profile
             tp.is_approved = False
@@ -292,7 +318,7 @@ def user_action(request):
 # ==========================================================
 # 5. تعديل بيانات مستخدم
 # ==========================================================
-@moderator_required
+@admin_perm_required('manage_users', 'ليس لديك صلاحية إدارة المستخدمين.')
 def edit_user(request, user_id):
     ctx = _base_context(request)
     target = get_object_or_404(User, id=user_id)

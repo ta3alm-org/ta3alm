@@ -19,12 +19,12 @@ from accounts.models import (
 from assistants.models import AssistantProfile
 from core.models import Subject
 from core.notifications_service import notify_user
-from dashboard_admin.models import AuditLog
+from dashboard_admin.models import AuditLog, get_user_admin_permissions
 from teachers.models import (
     TeacherProfile,
     SubscriptionPlan,
 )
-from api_v1.permissions import IsPlatformModerator
+from api_v1.permissions import HasAdminPermission
 from api_v1.serializers import (
     UserDetailSerializer,
     SubscriptionPlanSerializer,
@@ -42,7 +42,8 @@ User = get_user_model()
 
 class AdminManageUsersAPIView(APIView):
     """عرض المستخدمين والبحث والفلترة وتنفيذ الإجراءات الإدارية الكاملة."""
-    permission_classes = [IsAuthenticated, IsPlatformModerator]
+    permission_classes = [IsAuthenticated, HasAdminPermission]
+    required_admin_permission = 'manage_users'
 
     def get(self, request):
         _backfill_missing_user_profiles()
@@ -103,8 +104,13 @@ class AdminManageUsersAPIView(APIView):
         if target.is_superuser and action in ('ban', 'delete'):
             return Response({'error': 'لا يمكن حظر أو حذف حساب المالك.'}, status=status.HTTP_400_BAD_REQUEST)
 
-        requester_profile = getattr(request.user, 'admin_profile', None)
-        can_delete = request.user.is_superuser or (requester_profile and requester_profile.can_delete_users)
+        user_perms = get_user_admin_permissions(request.user)
+        can_delete = bool(user_perms.get('delete_users'))
+
+        if action in ('approve_teacher', 'unapprove_teacher') and not user_perms.get('approve_teachers'):
+            return Response({'error': 'ليس لديك صلاحية اعتماد المعلمين أو سحب اعتمادهم.'}, status=status.HTTP_403_FORBIDDEN)
+        if action in ('ban', 'unban') and not user_perms.get('ban_users'):
+            return Response({'error': 'ليس لديك صلاحية حظر المستخدمين أو فك حظرهم.'}, status=status.HTTP_403_FORBIDDEN)
 
         if action == 'approve_teacher':
             if target.role != 'teacher':

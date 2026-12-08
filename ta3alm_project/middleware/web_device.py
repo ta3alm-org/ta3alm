@@ -112,7 +112,11 @@ class WebDeviceSecurityMiddleware:
                         or path_no_lang.startswith('/accounts/password/')
                     )
                 )
-                if not allow_maintenance_login:
+                allow_support_while_banned = (
+                    gate_code in ('ACCOUNT_BANNED', 'DEVICE_BLOCKED')
+                    and path_no_lang.startswith('/support/chat/')
+                )
+                if not (allow_maintenance_login or allow_support_while_banned):
                     if user is not None and user.is_authenticated and gate_code == 'DEVICE_BLOCKED':
                         request.session.pop('web_device_registered_id', None)
                         request.session.pop('web_device_session_uuid', None)

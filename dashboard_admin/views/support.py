@@ -9,7 +9,7 @@ from django.shortcuts import (
 from django.contrib import messages
 from core.notifications_service import maybe_notify_zoho_inbox
 from dashboard_admin.models import AuditLog
-from dashboard_admin.decorators import admin_required
+from dashboard_admin.decorators import admin_perm_required
 from services.zoho_mail_service import ZohoMailService
 from django.urls import reverse
 import logging
@@ -26,16 +26,10 @@ from dashboard_admin.views.ajax import (
 logger = logging.getLogger('dashboard_admin.views')
 
 
-@admin_required
+@admin_perm_required('manage_support_emails', 'ليس لديك صلاحية الوصول لصندوق الدعم الفني.')
 def support_inbox(request):
     """صندوق البريد الوارد لإيميلات الدعم الفني support@ta3alm.online"""
     ctx = _base_context(request)
-    if not ctx['can_manage_support']:
-        msg = "ليس لديك صلاحية الوصول لصندوق الدعم الفني."
-        if is_ajax_request(request):
-            return ajax_error(msg, status=403)
-        messages.error(request, msg)
-        return redirect('admin_panel:dashboard')
 
     service = ZohoMailService()
     ctx['is_configured'] = service.is_configured()
@@ -105,13 +99,10 @@ def _sanitize_email_html(raw_html: str) -> str:
     return cleaned
 
 
-@admin_required
+@admin_perm_required('manage_support_emails', 'ليس لديك صلاحية الوصول لصندوق الدعم الفني.')
 def support_message_detail(request, message_id):
     """عرض تفاصيل البريد الإلكتروني مع نموذج الرد المباشر"""
     ctx = _base_context(request)
-    if not ctx['can_manage_support']:
-        messages.error(request, "ليس لديك صلاحية الوصول لصندوق الدعم الفني.")
-        return redirect('admin_panel:dashboard')
 
     service = ZohoMailService()
     if not service.is_connected():
@@ -151,21 +142,13 @@ def support_message_detail(request, message_id):
     return render(request, 'admin_panel/support_message_detail.html', ctx)
 
 
-@admin_required
+@admin_perm_required('manage_support_emails', 'ليس لديك صلاحية الرد على إيميلات الدعم.')
 def support_send_reply(request):
     """إرسال رد على رسالة عبر Zoho Mail API"""
     if request.method != 'POST':
         if is_ajax_request(request):
             return ajax_error("طريقة الطلب غير مدعومة.", status=405)
         return redirect('admin_panel:support_inbox')
-
-    ctx = _base_context(request)
-    if not ctx['can_manage_support']:
-        msg = "ليس لديك صلاحية الرد على إيميلات الدعم."
-        if is_ajax_request(request):
-            return ajax_error(msg, status=403)
-        messages.error(request, msg)
-        return redirect('admin_panel:dashboard')
 
     to_email = request.POST.get('to_email', '').strip()
     subject = request.POST.get('subject', '').strip()
@@ -211,21 +194,13 @@ def support_send_reply(request):
     return redirect('admin_panel:support_inbox')
 
 
-@admin_required
+@admin_perm_required('manage_support_emails', 'ليس لديك صلاحية إرسال إيميلات الدعم.')
 def support_compose(request):
     """إنشاء وإرسال رسالة جديدة لأي مستخدم من support@ta3alm.online"""
     if request.method != 'POST':
         if is_ajax_request(request):
             return ajax_error("طريقة الطلب غير مدعومة.", status=405)
         return redirect('admin_panel:support_inbox')
-
-    ctx = _base_context(request)
-    if not ctx['can_manage_support']:
-        msg = "ليس لديك صلاحية إرسال إيميلات الدعم."
-        if is_ajax_request(request):
-            return ajax_error(msg, status=403)
-        messages.error(request, msg)
-        return redirect('admin_panel:dashboard')
 
     to_email = request.POST.get('to_email', '').strip()
     subject = request.POST.get('subject', '').strip()
@@ -267,7 +242,7 @@ def support_compose(request):
     return redirect('admin_panel:support_inbox')
 
 
-@admin_required
+@admin_perm_required('manage_support_emails', 'ليس لديك صلاحية إدارة إعدادات الدعم الفني.')
 def support_settings(request):
     """صفحة إعدادات وحالة اتصال Zoho Mail REST API"""
     ctx = _base_context(request)
@@ -337,7 +312,7 @@ def support_settings(request):
     return render(request, 'admin_panel/support_settings.html', ctx)
 
 
-@admin_required
+@admin_perm_required('manage_support_emails', 'ليس لديك صلاحية إدارة ربط الدعم الفني.')
 def support_oauth_connect(request):
     """بدء جلسة المصادقة السريعة عبر OAuth 2.0 في Zoho"""
     service = ZohoMailService()
@@ -350,7 +325,7 @@ def support_oauth_connect(request):
     return redirect(auth_url)
 
 
-@admin_required
+@admin_perm_required('manage_support_emails', 'ليس لديك صلاحية إدارة ربط الدعم الفني.')
 def support_oauth_callback(request):
     """استقبال الكود من Zoho وحفظ التوكنات تلقائياً"""
     error = request.GET.get('error')

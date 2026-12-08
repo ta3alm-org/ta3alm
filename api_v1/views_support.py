@@ -24,7 +24,7 @@ from core.notifications_service import (
     verify_support_reply_token,
 )
 
-from .permissions import IsNotBanned, IsPlatformModerator
+from .permissions import HasAdminPermission, IsNotBanned
 
 
 def _is_support_admin_user(user) -> bool:
@@ -270,7 +270,8 @@ class ClientErrorReportSubmitAPIView(APIView):
 
 class AdminClientErrorReportsAPIView(APIView):
     """عرض وإدارة تقارير الأخطاء التقنية المرسلة تلقائياً في لوحة الإدارة."""
-    permission_classes = [IsAuthenticated, IsPlatformModerator]
+    permission_classes = [IsAuthenticated, HasAdminPermission]
+    required_admin_permission = 'manage_error_reports'
 
     def get(self, request):
         status_filter = str(request.query_params.get('status') or 'unresolved').strip().lower()
@@ -335,10 +336,47 @@ class AdminClientErrorReportsAPIView(APIView):
 
 
 class SupportChatAPIView(APIView):
-    """شات الدعم الفني للمستخدم الحالي (عرض المحادثة وإرسال الرسائل)."""
-    permission_classes = [IsAuthenticated, IsNotBanned]
+    """شات الدعم الفني للمستخدم الحالي (متاح حتى للحسابات أو الأجهزة المحظورة للتواصل والتظلم)."""
+    permission_classes = [AllowAny]
 
-    def _get_or_create_thread(self, user) -> SupportThread:
+    def _resolve_support_user(self, request):
+        if getattr(request.user, 'is_authenticated', False):
+            return request.user
+        from api_v1.models import DeviceBlock, RegisteredDevice
+        meta = getattr(request, 'META', {}) or {}
+        inst_id = str(
+            meta.get('HTTP_X_DEVICE_ID')
+            or meta.get('HTTP_X_INSTALLATION_ID')
+            or request.query_params.get('installation_id')
+            or (request.data.get('installation_id') if isinstance(request.data, dict) else '')
+            or ''
+        ).strip()
+        hw_id = str(
+            meta.get('HTTP_X_HARDWARE_ID')
+            or request.query_params.get('hardware_id')
+            or (request.data.get('hardware_id') if isinstance(request.data, dict) else '')
+            or ''
+        ).strip()
+        if inst_id:
+            dev = RegisteredDevice.objects.select_related('user').filter(
+                installation_id=inst_id, user__isnull=False
+            ).order_by('-last_active_at').first()
+            if dev and dev.user:
+                return dev.user
+            blk = DeviceBlock.objects.select_related('user').filter(
+                installation_id=inst_id, user__isnull=False
+            ).order_by('-created_at').first()
+            if blk and blk.user:
+                return blk.user
+        if hw_id:
+            blk = DeviceBlock.objects.select_related('user').filter(
+                fingerprint_hash=hw_id, user__isnull=False
+            ).order_by('-created_at').first()
+            if blk and blk.user:
+                return blk.user
+        return None
+
+    def _get_or_create_thread(self, user, default_subject: str = '') -> SupportThread:
         thread = (
             SupportThread.objects.select_related('user', 'assigned_admin')
             .filter(user=user)
@@ -346,11 +384,25 @@ class SupportChatAPIView(APIView):
             .first()
         )
         if thread is None:
-            thread = SupportThread.objects.create(user=user)
+            thread = SupportThread.objects.create(
+                user=user,
+                subject=default_subject or 'محادثة الدعم الفني',
+            )
         return thread
 
     def get(self, request):
-        thread = self._get_or_create_thread(request.user)
+        target_user = self._resolve_support_user(request)
+        if target_user is None:
+            return Response(
+                {'error': 'يرجى تسجيل الدخول أو التحقق من معرف الجهاز للتواصل مع الدعم الفني.'},
+                status=status.HTTP_401_UNAUTHORIZED,
+            )
+        default_subj = (
+            'تواصل من جهاز/حساب محظور'
+            if getattr(target_user, 'is_banned', False)
+            else 'محادثة الدعم الفني'
+        )
+        thread = self._get_or_create_thread(target_user, default_subject=default_subj)
         raw_after = str(request.query_params.get('after_id') or '').strip()
 
         if thread.unread_for_user:
@@ -372,20 +424,27 @@ class SupportChatAPIView(APIView):
             messages_data = [serialize_support_message(m) for m in recent]
 
         from core.profanity_filter import check_chat_mute_status
-        is_muted, mute_payload = check_chat_mute_status(request.user)
+        is_muted, mute_payload = check_chat_mute_status(target_user)
         return Response({
             'thread': serialize_support_thread(thread, include_user=False),
             'is_muted': is_muted,
             'muted_until': (mute_payload or {}).get('muted_until', ''),
             'mute_remaining_seconds': (mute_payload or {}).get('remaining_seconds', 0),
             'mute_message': (mute_payload or {}).get('error', ''),
-            'chat_violation_count': int(getattr(request.user, 'chat_violation_count', 0) or 0),
+            'chat_violation_count': int(getattr(target_user, 'chat_violation_count', 0) or 0),
             'messages': messages_data,
         })
 
     def post(self, request):
+        target_user = self._resolve_support_user(request)
+        if target_user is None:
+            return Response(
+                {'error': 'يرجى تسجيل الدخول أو التحقق من معرف الجهاز للتواصل مع الدعم الفني.'},
+                status=status.HTTP_401_UNAUTHORIZED,
+            )
+
         from core.profanity_filter import check_chat_mute_status, handle_chat_profanity_violation
-        is_muted, mute_payload = check_chat_mute_status(request.user)
+        is_muted, mute_payload = check_chat_mute_status(target_user)
         if is_muted:
             return Response(mute_payload, status=status.HTTP_403_FORBIDDEN)
 
@@ -401,7 +460,7 @@ class SupportChatAPIView(APIView):
 
         violated, violation_payload = handle_chat_profanity_violation(
             request,
-            request.user,
+            target_user,
             body,
             source_label='شات الدعم المباشر',
         )
@@ -413,14 +472,19 @@ class SupportChatAPIView(APIView):
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
-        thread = self._get_or_create_thread(request.user)
+        default_subj = (
+            'تواصل من جهاز/حساب محظور'
+            if getattr(target_user, 'is_banned', False)
+            else 'محادثة الدعم الفني'
+        )
+        thread = self._get_or_create_thread(target_user, default_subject=default_subj)
         if subject and thread.subject == 'محادثة الدعم الفني':
             thread.subject = subject
             thread.save(update_fields=['subject'])
 
         msg = append_support_message(
             thread=thread,
-            sender=request.user,
+            sender=target_user,
             body=body,
             is_from_admin=False,
         )
@@ -436,7 +500,8 @@ class SupportChatAPIView(APIView):
 
 class AdminSupportChatListAPIView(APIView):
     """قائمة جميع محادثات الدعم الفني لإدارة المنصة."""
-    permission_classes = [IsAuthenticated, IsPlatformModerator]
+    permission_classes = [IsAuthenticated, HasAdminPermission]
+    required_admin_permission = 'manage_support_chat'
 
     def get(self, request):
         status_filter = str(request.query_params.get('status') or '').strip().lower()
@@ -474,7 +539,8 @@ class AdminSupportChatListAPIView(APIView):
 
 class AdminSupportChatDetailAPIView(APIView):
     """عرض محادثة دعم معينة والرد عليها أو إغلاقها/إعادة فتحها من قِبل الإدارة."""
-    permission_classes = [IsAuthenticated, IsPlatformModerator]
+    permission_classes = [IsAuthenticated, HasAdminPermission]
+    required_admin_permission = 'manage_support_chat'
 
     def get(self, request, thread_id: int):
         thread = get_object_or_404(
@@ -556,7 +622,7 @@ class AdminSupportChatDetailAPIView(APIView):
 
 class SupportChatQuickReplyAPIView(APIView):
     """
-    الرد المباشر من لوحة الإشعارات على أندرويد (مثل واتساب) عبر رمز موقّع X-Ta3alm-Reply-Token.
+    الرد المباشر من لوحة الإشعارات على أندرويد عبر رمز موقّع X-Ta3alm-Reply-Token.
     """
     authentication_classes = []
     permission_classes = [AllowAny]

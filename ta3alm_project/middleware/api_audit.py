@@ -127,13 +127,19 @@ class ApiSecurityAndActivityAuditMiddleware:
                 if not gate.get('boot_allowed'):
                     code = gate.get('code') or 'BOOT_SECURITY_BLOCKED'
                     # أثناء وضع الصيانة نسمح لمحاولات تسجيل الدخول بالوصول إلى نقطة الدخول لتقييم الدور الفعلي بعد المصادقة
-                    if not (
+                    # وعند حظر الحساب أو الجهاز نسمح بالوصول إلى شات الدعم الفني للتظلم والتواصل مع الإدارة
+                    allow_login_during_maint = (
                         code == 'MAINTENANCE_MODE'
                         and (
                             request.path.startswith('/api/v1/auth/login/')
                             or request.path.startswith('/api/v1/auth/google/')
                         )
-                    ):
+                    )
+                    allow_support_while_banned = (
+                        code in ('ACCOUNT_BANNED', 'DEVICE_BLOCKED')
+                        and request.path.startswith('/api/v1/support/chat/')
+                    )
+                    if not (allow_login_during_maint or allow_support_while_banned):
                         http_st = 503 if code == 'MAINTENANCE_MODE' else 403
                         return JsonResponse(
                             {

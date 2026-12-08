@@ -58,8 +58,9 @@
                           data-ajax-form data-staff-form="1" data-close-overlay="1" data-reset-on-success="1">
                         {% csrf_token %}
                         <input type="hidden" name="action" value="create">
+                        <input type="hidden" name="permissions_submitted" value="1">
                         <p class="ap-muted ap-xs ap-mb-3">
-                            إنشاء حساب إداري جديد بالكامل (اختيار دور «مالك» يمنح صلاحيات Superuser كاملة).
+                            إنشاء حساب إداري جديد بالكامل مع تحديد دقيق لكل صفحة وزر يُسمح له بالوصول إليه.
                         </p>
                         <div class="ap-form-grid">
                             {% for field in create_form %}
@@ -69,6 +70,28 @@
                                 {% if field.errors %}<div class="ap-field-error">{{ field.errors|join:", " }}</div>{% endif %}
                             </div>
                             {% endfor %}
+                        </div>
+                        <div class="ap-mt-3" data-perm-box-container="create">
+                            <div class="ap-flex ap-justify-between ap-items-center ap-mb-2">
+                                <strong class="ap-xs">تحديد الخانات والصلاحيات المتاحة لهذا المسؤول:</strong>
+                                <div class="ap-inline-flex ap-gap-1">
+                                    <button type="button" class="ap-btn ap-btn-sm ap-btn-secondary js-perm-toggle-all" data-target="create" data-state="1">تحديد الكل</button>
+                                    <button type="button" class="ap-btn ap-btn-sm ap-btn-secondary js-perm-toggle-all" data-target="create" data-state="0">إلغاء الكل</button>
+                                </div>
+                            </div>
+                            <div class="ap-grid-2" style="gap:10px; max-height:240px; overflow-y:auto; padding:8px; border:1px solid var(--ap-border, #e5e7eb); border-radius:10px;">
+                                {% for grp_name, grp_perms in permission_groups %}
+                                <div style="background:var(--ap-surface-2, #f9fafb); padding:8px; border-radius:8px;">
+                                    <div class="ap-xs ap-strong ap-mb-1" style="color:var(--maroon, #800000);">{{ grp_name }}</div>
+                                    {% for p in grp_perms %}
+                                    <label style="display:flex; align-items:center; gap:6px; font-size:0.78rem; margin-bottom:4px; cursor:pointer;">
+                                        <input type="checkbox" name="permissions" value="{{ p.key }}" class="js-perm-cb" data-perm-key="{{ p.key }}">
+                                        <span>{{ p.label }}</span>
+                                    </label>
+                                    {% endfor %}
+                                </div>
+                                {% endfor %}
+                            </div>
                         </div>
                         <div class="ap-flex ap-justify-end ap-gap-2 ap-mt-4">
                             <button type="button" class="ap-btn ap-btn-secondary" data-modal-close>إلغاء</button>
@@ -84,8 +107,9 @@
                           data-ajax-form data-staff-form="1" data-close-overlay="1" data-reset-on-success="1">
                         {% csrf_token %}
                         <input type="hidden" name="action" value="appoint">
+                        <input type="hidden" name="permissions_submitted" value="1">
                         <p class="ap-muted ap-xs ap-mb-3">
-                            أدخل البريد الإلكتروني لمستخدم مسجل مسبقاً في المنصة لترقيته إلى فريق الإدارة.
+                            أدخل البريد الإلكتروني لمستخدم مسجل مسبقاً في المنصة لترقيته وتحديد صلاحياته بدقة.
                         </p>
                         <div class="ap-form-grid">
                             {% for field in appoint_form %}
@@ -95,6 +119,28 @@
                                 {% if field.errors %}<div class="ap-field-error">{{ field.errors|join:", " }}</div>{% endif %}
                             </div>
                             {% endfor %}
+                        </div>
+                        <div class="ap-mt-3" data-perm-box-container="appoint">
+                            <div class="ap-flex ap-justify-between ap-items-center ap-mb-2">
+                                <strong class="ap-xs">تحديد الخانات والصلاحيات المتاحة لهذا المسؤول:</strong>
+                                <div class="ap-inline-flex ap-gap-1">
+                                    <button type="button" class="ap-btn ap-btn-sm ap-btn-secondary js-perm-toggle-all" data-target="appoint" data-state="1">تحديد الكل</button>
+                                    <button type="button" class="ap-btn ap-btn-sm ap-btn-secondary js-perm-toggle-all" data-target="appoint" data-state="0">إلغاء الكل</button>
+                                </div>
+                            </div>
+                            <div class="ap-grid-2" style="gap:10px; max-height:240px; overflow-y:auto; padding:8px; border:1px solid var(--ap-border, #e5e7eb); border-radius:10px;">
+                                {% for grp_name, grp_perms in permission_groups %}
+                                <div style="background:var(--ap-surface-2, #f9fafb); padding:8px; border-radius:8px;">
+                                    <div class="ap-xs ap-strong ap-mb-1" style="color:var(--maroon, #800000);">{{ grp_name }}</div>
+                                    {% for p in grp_perms %}
+                                    <label style="display:flex; align-items:center; gap:6px; font-size:0.78rem; margin-bottom:4px; cursor:pointer;">
+                                        <input type="checkbox" name="permissions" value="{{ p.key }}" class="js-perm-cb" data-perm-key="{{ p.key }}">
+                                        <span>{{ p.label }}</span>
+                                    </label>
+                                    {% endfor %}
+                                </div>
+                                {% endfor %}
+                            </div>
                         </div>
                         <div class="ap-flex ap-justify-end ap-gap-2 ap-mt-4">
                             <button type="button" class="ap-btn ap-btn-secondary" data-modal-close>إلغاء</button>
@@ -110,13 +156,135 @@
                 <i class="bi bi-info-circle"></i>
                 <div>
                     <strong>صلاحيات الأدوار:</strong>
-                    <strong>مالك (Superuser):</strong> كافة الصلاحيات + Django Admin ·
-                    <strong>مشرف:</strong> إدارة وتعديل المستخدمين والأمان ·
-                    <strong>دعم فني:</strong> بريد الدعم والمستخدمون ·
-                    <strong>مسؤول مالي:</strong> التقارير المالية والسحوبات.
+                    يتم تعبئة الصلاحيات الافتراضية تلقائياً عند اختيار الدور ويمكنك تخصيص كل خانة يدوياً.
                 </div>
             </div>
         </div>
     </div>
 </div>
+
+<div class="ap-modal" id="editPermissionsModal" aria-hidden="true" role="dialog" aria-modal="true">
+    <div class="ap-overlay-backdrop" data-modal-close></div>
+    <div class="ap-modal-dialog" style="max-width:720px;">
+        <div class="ap-modal-header">
+            <h3 class="ap-modal-title"><i class="bi bi-key"></i> تعديل صلاحيات: <span id="editPermStaffName"></span></h3>
+            <button type="button" class="ap-icon-btn" data-modal-close aria-label="إغلاق">
+                <i class="bi bi-x-lg"></i>
+            </button>
+        </div>
+        <div class="ap-modal-body">
+            <form method="POST" action="{% url 'admin_panel:manage_staff' %}" data-ajax-form data-staff-form="1" data-close-overlay="1">
+                {% csrf_token %}
+                <input type="hidden" name="action" value="update_permissions">
+                <input type="hidden" name="profile_id" id="editPermProfileId" value="">
+                <div class="ap-form-grid ap-mb-3">
+                    <div class="ap-field">
+                        <label class="ap-label" for="editPermRoleSelect">الدور الإداري</label>
+                        <select name="admin_role" id="editPermRoleSelect" class="ap-select">
+                            {% for val, lbl in admin_roles %}
+                            <option value="{{ val }}">{{ lbl }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="ap-field" style="display:flex; align-items:flex-end;">
+                        <label class="ap-switch-row" style="width:100%;">
+                            <span class="ap-switch-label">تفعيل حساب المسؤول</span>
+                            <input type="checkbox" name="is_active_admin" id="editPermActiveSwitch" value="1" class="ap-switch">
+                        </label>
+                    </div>
+                </div>
+                <div data-perm-box-container="edit">
+                    <div class="ap-flex ap-justify-between ap-items-center ap-mb-2">
+                        <strong class="ap-xs">الخانات والأقسام المصرّح بها:</strong>
+                        <div class="ap-inline-flex ap-gap-1">
+                            <button type="button" class="ap-btn ap-btn-sm ap-btn-secondary js-perm-toggle-all" data-target="edit" data-state="1">تحديد الكل</button>
+                            <button type="button" class="ap-btn ap-btn-sm ap-btn-secondary js-perm-toggle-all" data-target="edit" data-state="0">إلغاء الكل</button>
+                        </div>
+                    </div>
+                    <div class="ap-grid-2" style="gap:10px; max-height:300px; overflow-y:auto; padding:8px; border:1px solid var(--ap-border, #e5e7eb); border-radius:10px;">
+                        {% for grp_name, grp_perms in permission_groups %}
+                        <div style="background:var(--ap-surface-2, #f9fafb); padding:8px; border-radius:8px;">
+                            <div class="ap-xs ap-strong ap-mb-1" style="color:var(--maroon, #800000);">{{ grp_name }}</div>
+                            {% for p in grp_perms %}
+                            <label style="display:flex; align-items:center; gap:6px; font-size:0.8rem; margin-bottom:4px; cursor:pointer;">
+                                <input type="checkbox" name="permissions" value="{{ p.key }}" class="js-perm-cb" data-perm-key="{{ p.key }}">
+                                <span>{{ p.label }}</span>
+                            </label>
+                            {% endfor %}
+                        </div>
+                        {% endfor %}
+                    </div>
+                </div>
+                <div class="ap-flex ap-justify-end ap-gap-2 ap-mt-4">
+                    <button type="button" class="ap-btn ap-btn-secondary" data-modal-close>إلغاء</button>
+                    <button type="submit" class="ap-btn ap-btn-primary">
+                        <i class="bi bi-save"></i> حفظ الصلاحيات المخصصة
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<script>
+(function () {
+    const roleDefaults = {{ role_defaults_json|safe }};
+    function applyDefaults(containerKey, roleKey) {
+        const box = document.querySelector('[data-perm-box-container="' + containerKey + '"]');
+        if (!box) return;
+        const allowed = new Set(roleDefaults[roleKey] || []);
+        box.querySelectorAll('.js-perm-cb').forEach(function (cb) {
+            cb.checked = allowed.has(cb.getAttribute('data-perm-key'));
+        });
+    }
+    const createPane = document.getElementById('create-pane');
+    if (createPane) {
+        const sel = createPane.querySelector('select[name="admin_role"]');
+        if (sel) {
+            applyDefaults('create', sel.value);
+            sel.addEventListener('change', function () { applyDefaults('create', sel.value); });
+        }
+    }
+    const appointPane = document.getElementById('appoint-pane');
+    if (appointPane) {
+        const sel = appointPane.querySelector('select[name="admin_role"]');
+        if (sel) {
+            applyDefaults('appoint', sel.value);
+            sel.addEventListener('change', function () { applyDefaults('appoint', sel.value); });
+        }
+    }
+    const editRoleSel = document.getElementById('editPermRoleSelect');
+    if (editRoleSel) {
+        editRoleSel.addEventListener('change', function () { applyDefaults('edit', editRoleSel.value); });
+    }
+    document.addEventListener('click', function (e) {
+        const toggleBtn = e.target.closest('.js-perm-toggle-all');
+        if (toggleBtn) {
+            const box = document.querySelector('[data-perm-box-container="' + toggleBtn.getAttribute('data-target') + '"]');
+            const state = toggleBtn.getAttribute('data-state') === '1';
+            if (box) {
+                box.querySelectorAll('.js-perm-cb').forEach(function (cb) { cb.checked = state; });
+            }
+            return;
+        }
+        const editBtn = e.target.closest('.js-edit-staff-perms');
+        if (editBtn) {
+            document.getElementById('editPermProfileId').value = editBtn.getAttribute('data-profile-id') || '';
+            document.getElementById('editPermStaffName').textContent = editBtn.getAttribute('data-staff-name') || '';
+            const roleVal = editBtn.getAttribute('data-admin-role') || 'moderator';
+            if (editRoleSel) editRoleSel.value = roleVal;
+            const actSwitch = document.getElementById('editPermActiveSwitch');
+            if (actSwitch) actSwitch.checked = editBtn.getAttribute('data-is-active') === '1';
+            let perms = {};
+            try { perms = JSON.parse(editBtn.getAttribute('data-perms') || '{}'); } catch (_) {}
+            const editBox = document.querySelector('[data-perm-box-container="edit"]');
+            if (editBox) {
+                editBox.querySelectorAll('.js-perm-cb').forEach(function (cb) {
+                    cb.checked = !!perms[cb.getAttribute('data-perm-key')];
+                });
+            }
+        }
+    });
+})();
+</script>
 {% endblock %}

@@ -14,8 +14,8 @@ from assistants.models import AssistantProfile
 from core.models import SiteSetting
 from dashboard_admin.models import AuditLog
 from dashboard_admin.decorators import (
+    admin_perm_required,
     admin_required,
-    owner_required,
 )
 
 from dashboard_admin.views.base import _base_context
@@ -109,7 +109,7 @@ def dashboard(request):
 # ==========================================================
 # 2. تبديل وضع الصيانة
 # ==========================================================
-@owner_required
+@admin_perm_required('manage_platform_controls', 'ليس لديك صلاحية تعديل وضع الصيانة.')
 def toggle_maintenance(request):
     if request.method == 'POST':
         settings = SiteSetting.load()
@@ -127,7 +127,7 @@ def toggle_maintenance(request):
     return redirect('admin_panel:dashboard')
 
 
-@owner_required
+@admin_perm_required('view_finance', 'ليس لديك صلاحية تعديل عمولة المنصة.')
 def update_platform_commission(request):
     if request.method == 'POST':
         raw_val = request.POST.get('platform_commission_percentage')
@@ -258,7 +258,7 @@ def _apply_app_release_post(request, site_settings):
     return True, msg
 
 
-@owner_required
+@admin_perm_required('manage_app_releases', 'ليس لديك صلاحية إدارة إصدارات التطبيق.')
 def app_release_settings(request):
     """صفحة مخصصة لإدارة رابط APK الخارجي (GitHub Releases) وإصدارات التطبيق وروابط App Links."""
     site_settings = SiteSetting.load()
@@ -279,7 +279,7 @@ def app_release_settings(request):
     return render(request, 'admin_panel/app_release.html', context)
 
 
-@owner_required
+@admin_perm_required('manage_app_releases', 'ليس لديك صلاحية تحديث إعدادات إصدار التطبيق.')
 def update_app_release_settings(request):
     """تحديث إعدادات أحدث إصدار لتطبيق الأندرويد ورابط/ملف APK والتحديث الإجباري."""
     if request.method == 'POST':

@@ -82,6 +82,7 @@ from .views_admin import (
     AdminPlansAndStaffAPIView,
     AdminSupportInboxAPIView,
     AdminContentHubAPIView,
+    AdminLexisAskAPIView,
 )
 from .views_video import (
     VideoAuthorizeAPIView,
@@ -211,6 +212,7 @@ urlpatterns = [
     path('admin/support/', AdminSupportInboxAPIView.as_view(), name='api_v1_admin_support'),
     path('admin/content-hub/', AdminContentHubAPIView.as_view(), name='api_v1_admin_content_hub'),
     path('admin/platform-controls/', AdminPlatformControlsAPIView.as_view(), name='api_v1_admin_platform_controls'),
+    path('admin/lexis/ask/', AdminLexisAskAPIView.as_view(), name='api_v1_admin_lexis_ask'),
 
     # 6. Secure Video Playback & Progress & App Integrity
     path('videos/continue-watching/', ContinueWatchingAPIView.as_view(), name='api_v1_video_continue_watching'),

@@ -9,13 +9,84 @@ from django.utils import timezone
 
 
 # ==========================================================
-# أدوار الإدارة
+# أدوار الإدارة وصلاحيات الوصول التفصيلية
 # ==========================================================
 class AdminRole(models.TextChoices):
     OWNER     = 'owner',     _('مالك المنصة')
     MODERATOR = 'moderator', _('مشرف')
     SUPPORT   = 'support',   _('دعم فني')
     FINANCE   = 'finance',   _('مسؤول مالي')
+
+
+ADMIN_PERMISSION_REGISTRY: tuple[dict, ...] = (
+    # لوحة القيادة والإحصاءات
+    {'key': 'view_dashboard', 'group': 'نظرة عامة', 'label': 'عرض لوحة القيادة والإحصاءات'},
+    # المستخدمون والأمان
+    {'key': 'manage_users', 'group': 'المستخدمون والأمان', 'label': 'عرض وتعديل بيانات المستخدمين'},
+    {'key': 'ban_users', 'group': 'المستخدمون والأمان', 'label': 'حظر وفك حظر المستخدمين'},
+    {'key': 'delete_users', 'group': 'المستخدمون والأمان', 'label': 'حذف حسابات المستخدمين نهائياً'},
+    {'key': 'approve_teachers', 'group': 'المستخدمون والأمان', 'label': 'اعتماد أو تعليق المعلمين الجدد'},
+    {'key': 'manage_security', 'group': 'المستخدمون والأمان', 'label': 'مركز الأمان وحظر الأجهزة والجلسات'},
+    {'key': 'manage_error_reports', 'group': 'المستخدمون والأمان', 'label': 'مراجعة ومعالجة الأخطاء التقنية'},
+    # التواصل والدعم
+    {'key': 'manage_support_chat', 'group': 'التواصل والدعم', 'label': 'شات الدعم الفني المباشر'},
+    {'key': 'manage_support_emails', 'group': 'التواصل والدعم', 'label': 'بريد الدعم الإلكتروني (Zoho)'},
+    {'key': 'send_notifications', 'group': 'التواصل والدعم', 'label': 'إرسال الإشعارات المخصصة'},
+    # المالية
+    {'key': 'view_finance', 'group': 'المالية والمدفوعات', 'label': 'التقارير المالية ومبيعات الحزم والعمولة'},
+    {'key': 'manage_withdrawals', 'group': 'المالية والمدفوعات', 'label': 'اعتماد ورفض طلبات سحب المعلمين'},
+    {'key': 'manage_manual_payments', 'group': 'المالية والمدفوعات', 'label': 'مراجعة واعتماد طلبات الدفع اليدوي'},
+    # المحتوى والباقات والمناهج
+    {'key': 'manage_content', 'group': 'المحتوى والمناهج', 'label': 'إدارة المجموعات والحزم الدراسية'},
+    {'key': 'manage_plans', 'group': 'المحتوى والمناهج', 'label': 'إدارة باقات اشتراك المعلمين'},
+    {'key': 'manage_curriculum', 'group': 'المحتوى والمناهج', 'label': 'إدارة المناهج والوحدات والدروس'},
+    # النظام والحوكمة
+    {'key': 'manage_platform_controls', 'group': 'النظام والحوكمة', 'label': 'وضع الصيانة والتحكم بأزرار المنصة'},
+    {'key': 'manage_app_releases', 'group': 'النظام والحوكمة', 'label': 'إدارة إصدارات التطبيق وملفات APK'},
+    {'key': 'manage_staff', 'group': 'النظام والحوكمة', 'label': 'إدارة فريق المشرفين وصلاحياتهم'},
+    {'key': 'view_audit_log', 'group': 'النظام والحوكمة', 'label': 'عرض سجل الأحداث الإدارية (Audit Log)'},
+)
+
+ALL_ADMIN_PERMISSION_KEYS: tuple[str, ...] = tuple(item['key'] for item in ADMIN_PERMISSION_REGISTRY)
+
+ROLE_DEFAULT_PERMISSIONS: dict[str, set[str]] = {
+    AdminRole.OWNER: set(ALL_ADMIN_PERMISSION_KEYS),
+    AdminRole.MODERATOR: {
+        'view_dashboard',
+        'manage_users',
+        'ban_users',
+        'approve_teachers',
+        'manage_security',
+        'manage_error_reports',
+        'manage_support_chat',
+        'send_notifications',
+        'manage_content',
+    },
+    AdminRole.SUPPORT: {
+        'view_dashboard',
+        'manage_users',
+        'manage_support_chat',
+        'manage_support_emails',
+        'manage_error_reports',
+    },
+    AdminRole.FINANCE: {
+        'view_dashboard',
+        'view_finance',
+        'manage_withdrawals',
+        'manage_manual_payments',
+    },
+}
+
+
+def get_user_admin_permissions(user) -> dict[str, bool]:
+    if not user or not getattr(user, 'is_authenticated', False):
+        return {k: False for k in ALL_ADMIN_PERMISSION_KEYS}
+    if getattr(user, 'is_superuser', False):
+        return {k: True for k in ALL_ADMIN_PERMISSION_KEYS}
+    profile = getattr(user, 'admin_profile', None)
+    if profile is not None and getattr(profile, 'is_active_admin', False):
+        return profile.get_effective_permissions()
+    return {k: False for k in ALL_ADMIN_PERMISSION_KEYS}
 
 
 # ==========================================================
@@ -37,6 +108,11 @@ class AdminProfile(models.Model):
     is_active_admin = models.BooleanField(
         default=True,
         verbose_name=_('نشط'),
+    )
+    custom_permissions = models.JSONField(
+        default=dict,
+        blank=True,
+        verbose_name=_('صلاحيات الوصول المخصصة'),
     )
     notes = models.TextField(
         blank=True,
@@ -62,30 +138,52 @@ class AdminProfile(models.Model):
     def __str__(self):
         return f"{self.user.get_full_name() or self.user.email} ({self.get_admin_role_display()})"
 
-    # --- صلاحيات مُحسَّنة ---
+    # --- صلاحيات مُحسَّنة وتفصيلية ---
     @property
     def is_owner(self):
         return self.admin_role == AdminRole.OWNER or self.user.is_superuser
 
+    def get_effective_permissions(self) -> dict[str, bool]:
+        if not self.is_active_admin:
+            return {k: False for k in ALL_ADMIN_PERMISSION_KEYS}
+        if self.is_owner:
+            return {k: True for k in ALL_ADMIN_PERMISSION_KEYS}
+        defaults = ROLE_DEFAULT_PERMISSIONS.get(self.admin_role, set())
+        custom = self.custom_permissions if isinstance(self.custom_permissions, dict) else {}
+        resolved: dict[str, bool] = {}
+        for k in ALL_ADMIN_PERMISSION_KEYS:
+            if k in custom and custom[k] is not None:
+                resolved[k] = bool(custom[k])
+            else:
+                resolved[k] = k in defaults
+        return resolved
+
+    def has_perm_key(self, key: str) -> bool:
+        if not self.is_active_admin:
+            return False
+        if self.is_owner:
+            return True
+        return bool(self.get_effective_permissions().get(key, False))
+
     @property
     def can_manage_users(self):
-        return self.admin_role in (AdminRole.OWNER, AdminRole.MODERATOR)
+        return self.has_perm_key('manage_users')
 
     @property
     def can_delete_users(self):
-        return self.admin_role == AdminRole.OWNER or self.user.is_superuser
+        return self.has_perm_key('delete_users')
 
     @property
     def can_view_finance(self):
-        return self.admin_role in (AdminRole.OWNER, AdminRole.FINANCE)
+        return self.has_perm_key('view_finance')
 
     @property
     def can_manage_plans(self):
-        return self.admin_role == AdminRole.OWNER or self.user.is_superuser
+        return self.has_perm_key('manage_plans')
 
     @property
     def can_view_audit_log(self):
-        return self.admin_role == AdminRole.OWNER or self.user.is_superuser
+        return self.has_perm_key('view_audit_log')
 
 
 # ==========================================================

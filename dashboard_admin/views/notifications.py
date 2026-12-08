@@ -9,7 +9,7 @@ from django.shortcuts import (
 from django.contrib import messages
 from django.contrib.auth import get_user_model
 from dashboard_admin.models import AuditLog
-from dashboard_admin.decorators import moderator_required
+from dashboard_admin.decorators import admin_perm_required
 
 from django.template.loader import render_to_string
 
@@ -26,7 +26,7 @@ User = get_user_model()
 # ==========================================================
 # 15. إرسال الإشعارات المخصصة (لمستخدمين معينين / فئة / الكل)
 # ==========================================================
-@moderator_required
+@admin_perm_required('send_notifications', 'ليس لديك صلاحية إرسال الإشعارات المخصصة.')
 def send_notifications(request):
     """صفحة إرسال إشعار مخصص لمستخدمين محددين أو فئة أو جميع المستخدمين."""
     from core.notifications_service import (
@@ -172,7 +172,7 @@ def send_notifications(request):
     return render(request, 'admin_panel/send_notifications.html', ctx)
 
 
-@moderator_required
+@admin_perm_required('send_notifications', 'ليس لديك صلاحية إرسال الإشعارات المخصصة.')
 def notifications_recipient_preview(request):
     """نقطة JSON للمعاينة الحية والبحث عن المستخدمين في صفحة إرسال الإشعارات."""
     from django.http import JsonResponse

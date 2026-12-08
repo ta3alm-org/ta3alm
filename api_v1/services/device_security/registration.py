@@ -376,7 +376,7 @@ def register_or_update_device(
         is_vpn_or_proxy=bool(net_ctx.get('is_vpn_or_proxy')),
         user_agent=net_ctx.get('user_agent', '')[:255],
         last_seen_at=now,
-        expires_at=now + timedelta(days=30),
+        expires_at=now + timedelta(days=90),
     )
 
     # ضبط حد الجلسات المتزامنة بلطف (تعطيل أقدم جلسة زائدة على نفس الجهاز أو عند تجاوز الحد)

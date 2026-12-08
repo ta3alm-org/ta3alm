@@ -10,7 +10,7 @@ from rest_framework import status
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from api_v1.permissions import IsPlatformOwner
+from api_v1.permissions import HasAdminPermission
 from core.models import UserAccessOverride
 from core.services.platform_controls import (
     get_admin_controls_snapshot,
@@ -24,7 +24,8 @@ User = get_user_model()
 
 class AdminPlatformControlsAPIView(APIView):
     """التحكم الكامل في وضع الصيانة الجزئي/الفئوي وأزرار وميزات المنصة (عام / دور / مستخدم)."""
-    permission_classes = [IsPlatformOwner]
+    permission_classes = [HasAdminPermission]
+    required_admin_permission = 'manage_platform_controls'
 
     def get(self, request):
         raw_uid = str(request.query_params.get('user_id') or '').strip()

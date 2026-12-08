@@ -8,7 +8,7 @@ from django.shortcuts import (
     get_object_or_404,
 )
 from django.contrib import messages
-from dashboard_admin.decorators import owner_required
+from dashboard_admin.decorators import admin_perm_required
 from core.models import CurriculumUnit
 from dashboard_admin.forms import (
     CurriculumUnitForm,
@@ -28,7 +28,7 @@ from dashboard_admin.views.ajax import (
 )
 
 
-@owner_required
+@admin_perm_required('manage_curriculum', 'ليس لديك صلاحية إدارة المناهج الدراسية.')
 def manage_curriculum(request):
     ctx = _base_context(request)
     units = CurriculumUnit.objects.select_related('subject').prefetch_related('lessons').order_by('grade', 'term', 'subject', 'order')
@@ -36,7 +36,7 @@ def manage_curriculum(request):
     return render(request, 'admin_panel/curriculum_list.html', ctx)
 
 
-@owner_required
+@admin_perm_required('manage_curriculum', 'ليس لديك صلاحية إدارة المناهج الدراسية.')
 def curriculum_unit_create(request):
     ctx = _base_context(request)
     if request.method == 'POST':
@@ -79,7 +79,7 @@ def curriculum_unit_create(request):
     return render(request, 'admin_panel/curriculum_form.html', ctx)
 
 
-@owner_required
+@admin_perm_required('manage_curriculum', 'ليس لديك صلاحية إدارة المناهج الدراسية.')
 def curriculum_unit_edit(request, unit_id):
     ctx = _base_context(request)
     unit = get_object_or_404(CurriculumUnit, id=unit_id)
@@ -118,7 +118,7 @@ def curriculum_unit_edit(request, unit_id):
     return render(request, 'admin_panel/curriculum_form.html', ctx)
 
 
-@owner_required
+@admin_perm_required('manage_curriculum', 'ليس لديك صلاحية إدارة المناهج الدراسية.')
 def curriculum_unit_delete(request, unit_id):
     if request.method == 'POST':
         unit = get_object_or_404(CurriculumUnit, id=unit_id)

@@ -10,7 +10,7 @@ from django.shortcuts import (
 from django.contrib import messages
 from teachers.models import SubscriptionPlan
 from dashboard_admin.models import AuditLog
-from dashboard_admin.decorators import owner_required
+from dashboard_admin.decorators import admin_perm_required
 
 from django.template.loader import render_to_string
 
@@ -25,7 +25,7 @@ from dashboard_admin.views.ajax import (
 # ==========================================================
 # 9. إدارة باقات الاشتراك
 # ==========================================================
-@owner_required
+@admin_perm_required('manage_plans', 'ليس لديك صلاحية إدارة باقات الاشتراك.')
 def manage_plans(request):
     ctx = _base_context(request)
     plans = SubscriptionPlan.objects.all()

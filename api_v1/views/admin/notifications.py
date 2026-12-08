@@ -15,7 +15,7 @@ from core.notifications_service import (
     send_custom_notification,
 )
 from dashboard_admin.models import AuditLog
-from api_v1.permissions import IsPlatformModerator
+from api_v1.permissions import HasAdminPermission
 from api_v1.serializers import AuditLogSerializer
 
 
@@ -46,7 +46,8 @@ def _extract_admin_notif_params(data, query_params=None) -> dict:
 
 class AdminNotificationsAPIView(APIView):
     """إرسال إشعارات مخصصة لمستخدمين محددين أو فئة أو جميع المستخدمين + المعاينة وسجل الإرسالات."""
-    permission_classes = [IsAuthenticated, IsPlatformModerator]
+    permission_classes = [IsAuthenticated, HasAdminPermission]
+    required_admin_permission = 'send_notifications'
 
     def get(self, request):
         if 'q' in request.query_params or 'search_users' in request.query_params:

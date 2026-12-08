@@ -70,7 +70,7 @@ class BanMiddleware:
         user = getattr(request, 'user', None)
         if user is not None and user.is_authenticated and getattr(user, 'is_banned', False):
             exempt = self._get_exempt_paths()
-            if request.path in exempt:
+            if request.path in exempt or request.path.startswith('/support/chat/') or request.path.startswith('/ar/support/chat/') or request.path.startswith('/en/support/chat/'):
                 return self.get_response(request)
             is_json_req = bool(
                 (request.content_type and 'application/json' in request.content_type)

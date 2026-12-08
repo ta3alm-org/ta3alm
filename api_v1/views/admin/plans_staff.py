@@ -16,13 +16,18 @@ from core.models import (
     CurriculumUnit,
     CurriculumLesson,
 )
+from collections import OrderedDict
 from dashboard_admin.models import (
+    ADMIN_PERMISSION_REGISTRY,
+    ALL_ADMIN_PERMISSION_KEYS,
+    ROLE_DEFAULT_PERMISSIONS,
     AdminProfile,
     AdminRole,
     AuditLog,
+    get_user_admin_permissions,
 )
 from teachers.models import SubscriptionPlan
-from api_v1.permissions import IsPlatformOwner
+from api_v1.permissions import HasAdminPermission
 from api_v1.serializers import (
     SubscriptionPlanSerializer,
     AdminProfileSerializer,
@@ -34,32 +39,77 @@ from api_v1.serializers import (
 User = get_user_model()
 
 
+def _grouped_permission_registry():
+    grouped: OrderedDict[str, list[dict]] = OrderedDict()
+    for item in ADMIN_PERMISSION_REGISTRY:
+        grouped.setdefault(item['group'], []).append(item)
+    return [{'group': grp, 'items': items} for grp, items in grouped.items()]
+
+
+def _extract_api_custom_permissions(raw_perms, admin_role: str) -> dict:
+    if not isinstance(raw_perms, dict):
+        return {}
+    defaults = set(ROLE_DEFAULT_PERMISSIONS.get(admin_role, []))
+    return {
+        key: (
+            bool(raw_perms[key])
+            if key in raw_perms
+            else (key in defaults)
+        )
+        for key in ALL_ADMIN_PERMISSION_KEYS
+    }
+
+
 class AdminPlansAndStaffAPIView(APIView):
-    """إدارة الباقات، المناهج الدراسية، المواد، فريق الإدارة، وسجل الأحداث للمالك."""
-    permission_classes = [IsAuthenticated, IsPlatformOwner]
+    """إدارة الباقات، المناهج الدراسية، المواد، فريق الإدارة، وسجل الأحداث."""
+    permission_classes = [IsAuthenticated, HasAdminPermission]
+    required_admin_permission = ('manage_plans', 'manage_staff', 'manage_curriculum', 'view_audit_log')
 
     def get(self, request):
-        plans = SubscriptionPlan.objects.all().order_by('price')
-        staff = AdminProfile.objects.select_related('user', 'appointed_by').order_by('admin_role')
+        perms = get_user_admin_permissions(request.user)
+        plans = SubscriptionPlan.objects.all().order_by('price') if perms.get('manage_plans') else SubscriptionPlan.objects.none()
+        staff = AdminProfile.objects.select_related('user', 'appointed_by').order_by('admin_role') if perms.get('manage_staff') else AdminProfile.objects.none()
         action_filter = request.query_params.get('action_filter', '').strip()
-        logs_qs = AuditLog.objects.select_related('admin').order_by('-created_at')
-        if action_filter:
-            logs_qs = logs_qs.filter(action=action_filter)
-        units_qs = CurriculumUnit.objects.select_related('subject').prefetch_related('lessons').order_by('grade', 'subject', 'term', 'order')
-        subjects = Subject.objects.all().order_by('name')
+        if perms.get('view_audit_log'):
+            logs_qs = AuditLog.objects.select_related('admin').order_by('-created_at')
+            if action_filter:
+                logs_qs = logs_qs.filter(action=action_filter)
+            audit_logs_data = AuditLogSerializer(logs_qs[:100], many=True).data
+        else:
+            audit_logs_data = []
+        if perms.get('manage_curriculum'):
+            units_qs = CurriculumUnit.objects.select_related('subject').prefetch_related('lessons').order_by('grade', 'subject', 'term', 'order')
+            subjects = Subject.objects.all().order_by('name')
+            units_data = CurriculumUnitSerializer(units_qs, many=True).data
+            subjects_data = SubjectSerializer(subjects, many=True).data
+        else:
+            units_data = []
+            subjects_data = []
 
         return Response({
             'plans': SubscriptionPlanSerializer(plans, many=True).data,
             'staff': AdminProfileSerializer(staff, many=True).data,
             'admin_roles': [{'code': c, 'name': str(l)} for c, l in AdminRole.choices],
-            'audit_logs': AuditLogSerializer(logs_qs[:100], many=True).data,
-            'curriculum_units': CurriculumUnitSerializer(units_qs, many=True).data,
-            'subjects': SubjectSerializer(subjects, many=True).data,
+            'permission_groups': _grouped_permission_registry(),
+            'role_defaults': {
+                role: {k: (k in keys) for k in ALL_ADMIN_PERMISSION_KEYS}
+                for role, keys in ROLE_DEFAULT_PERMISSIONS.items()
+            },
+            'audit_logs': audit_logs_data,
+            'curriculum_units': units_data,
+            'subjects': subjects_data,
         })
 
     @transaction.atomic
     def post(self, request):
         action = request.data.get('action')
+        perms = get_user_admin_permissions(request.user)
+        if action in ('add_plan', 'edit_plan', 'delete_plan') and not perms.get('manage_plans'):
+            return Response({'error': 'ليس لديك صلاحية إدارة باقات الاشتراك.'}, status=status.HTTP_403_FORBIDDEN)
+        if action in ('create_staff', 'appoint_staff', 'remove_staff', 'update_staff_permissions') and not perms.get('manage_staff'):
+            return Response({'error': 'ليس لديك صلاحية إدارة فريق الإدارة والمشرفين.'}, status=status.HTTP_403_FORBIDDEN)
+        if action in ('add_curriculum_unit', 'edit_curriculum_unit', 'delete_curriculum_unit', 'add_subject', 'delete_subject') and not perms.get('manage_curriculum'):
+            return Response({'error': 'ليس لديك صلاحية إدارة المناهج الدراسية.'}, status=status.HTTP_403_FORBIDDEN)
         if action == 'add_plan':
             plan = SubscriptionPlan.objects.create(
                 name=str(request.data.get('name', '')).strip(),
@@ -125,11 +175,13 @@ class AdminPlansAndStaffAPIView(APIView):
                 role='admin',
                 custom_id=custom_id,
             )
+            custom_perms = _extract_api_custom_permissions(request.data.get('custom_permissions'), admin_role)
             prof = AdminProfile.objects.create(
                 user=new_user,
                 admin_role=admin_role,
                 notes=notes,
                 is_active_admin=True,
+                custom_permissions=custom_perms,
                 appointed_by=request.user,
             )
             return Response({'message': 'تم إنشاء حساب المسؤول بنجاح.', 'staff': AdminProfileSerializer(prof).data}, status=status.HTTP_201_CREATED)
@@ -143,16 +195,51 @@ class AdminPlansAndStaffAPIView(APIView):
                 return Response({'error': 'المالك لا يحتاج لبروفايل إداري.'}, status=status.HTTP_400_BAD_REQUEST)
             target.role = 'admin'
             target.save(update_fields=['role'])
+            custom_perms = _extract_api_custom_permissions(request.data.get('custom_permissions'), admin_role)
             prof, _ = AdminProfile.objects.update_or_create(
                 user=target,
                 defaults={
                     'admin_role': admin_role,
                     'notes': notes,
                     'is_active_admin': True,
+                    'custom_permissions': custom_perms,
                     'appointed_by': request.user,
                 },
             )
             return Response({'message': 'تم تعيين المسؤول بنجاح.', 'staff': AdminProfileSerializer(prof).data})
+
+        if action == 'update_staff_permissions':
+            prof = get_object_or_404(AdminProfile, id=request.data.get('profile_id'))
+            if prof.user.is_superuser:
+                return Response({'error': 'حساب المالك يمتلك كافة الصلاحيات دائماً.'}, status=status.HTTP_400_BAD_REQUEST)
+            new_role = str(request.data.get('admin_role', prof.admin_role)).strip()
+            valid_roles = {c for c, _ in AdminRole.choices}
+            if new_role in valid_roles:
+                prof.admin_role = new_role
+            if 'notes' in request.data:
+                prof.notes = str(request.data.get('notes', '')).strip()
+            if 'is_active_admin' in request.data:
+                prof.is_active_admin = bool(request.data.get('is_active_admin'))
+            prof.custom_permissions = _extract_api_custom_permissions(
+                request.data.get('custom_permissions'),
+                prof.admin_role,
+            )
+            prof.save()
+            AuditLog.log(
+                request,
+                AuditLog.ACTION_EDIT_USER,
+                target_label=f'تحديث صلاحيات المشرف: {prof.user.get_full_name() or prof.user.email}',
+                target_id=prof.user_id,
+                details={
+                    'admin_role': prof.admin_role,
+                    'is_active_admin': prof.is_active_admin,
+                    'enabled_permissions': [k for k, v in prof.get_effective_permissions().items() if v],
+                },
+            )
+            return Response({
+                'message': 'تم حفظ الصلاحيات المخصصة للمسؤول بنجاح.',
+                'staff': AdminProfileSerializer(prof).data,
+            })
 
         if action == 'remove_staff':
             prof = get_object_or_404(AdminProfile, id=request.data.get('profile_id'))

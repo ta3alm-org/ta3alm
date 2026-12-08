@@ -122,3 +122,4 @@ from dashboard_admin.views.platform_controls import (
     platform_controls,
     platform_controls_user_search,
 )
+from dashboard_admin.views.lexis import lexis_ask

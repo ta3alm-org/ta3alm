@@ -130,3 +130,34 @@ def moderator_required(view_func):
         return _forbidden_response(request, "ليس لديك صلاحية إدارة المستخدمين.")
 
     return wrapper
+
+
+def admin_perm_required(perm_key: str, error_msg: str = "ليس لديك صلاحية للوصول إلى هذا القسم."):
+    """
+    يتحقق من امتلاك المسؤول لصلاحية تفصيلية محددة (مُخصصة أو افتراضية لدوره).
+    """
+    def decorator(view_func):
+        @wraps(view_func)
+        def wrapper(request, *args, **kwargs):
+            user = request.user
+            if not user.is_authenticated:
+                return _unauthenticated_response(request)
+
+            if user.is_superuser:
+                return view_func(request, *args, **kwargs)
+
+            profile = _get_admin_profile(user)
+            if profile and profile.has_perm_key(perm_key):
+                return view_func(request, *args, **kwargs)
+
+            if profile is None:
+                return _forbidden_response(
+                    request,
+                    "ليس لديك صلاحية للوصول لهذه الصفحة.",
+                    redirect_to='home',
+                )
+            return _forbidden_response(request, error_msg)
+
+        return wrapper
+
+    return decorator

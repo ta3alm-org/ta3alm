@@ -38,6 +38,8 @@ class UserDetailSerializer(serializers.ModelSerializer):
     requires_verification = serializers.SerializerMethodField()
     is_teacher_approved = serializers.SerializerMethodField()
     profile_data = serializers.SerializerMethodField()
+    admin_role = serializers.SerializerMethodField()
+    admin_permissions = serializers.SerializerMethodField()
     platform_controls = serializers.SerializerMethodField()
 
     class Meta:
@@ -50,6 +52,7 @@ class UserDetailSerializer(serializers.ModelSerializer):
             'chat_violation_count',
             'is_email_verified', 'requires_verification',
             'is_profile_complete', 'is_teacher_approved', 'profile_data',
+            'admin_role', 'admin_permissions',
             'platform_controls', 'date_joined',
         ]
         read_only_fields = ['id', 'username', 'custom_id', 'role', 'is_banned', 'is_superuser', 'date_joined']
@@ -143,6 +146,20 @@ class UserDetailSerializer(serializers.ModelSerializer):
                 'can_manage_plans': obj.is_superuser or (ap.can_manage_plans if ap else False),
                 'can_view_audit_log': obj.is_superuser or (ap.can_view_audit_log if ap else False),
             }
+        return {}
+
+    def get_admin_role(self, obj):
+        if obj.is_superuser:
+            return 'owner'
+        ap = getattr(obj, 'admin_profile', None)
+        if ap and ap.is_active_admin:
+            return ap.admin_role
+        return None
+
+    def get_admin_permissions(self, obj):
+        if obj.is_superuser or obj.role == 'admin' or getattr(obj, 'admin_profile', None):
+            from dashboard_admin.models import get_user_admin_permissions
+            return get_user_admin_permissions(obj)
         return {}
 
     def get_platform_controls(self, obj):

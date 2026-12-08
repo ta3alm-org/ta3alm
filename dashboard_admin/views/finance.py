@@ -19,7 +19,7 @@ from teachers.models import (
 )
 from students.models import PackageEnrollment
 from dashboard_admin.models import AuditLog
-from dashboard_admin.decorators import finance_required
+from dashboard_admin.decorators import admin_perm_required
 
 from django.template.loader import render_to_string
 
@@ -34,7 +34,7 @@ from dashboard_admin.views.ajax import (
 # ==========================================================
 # 6. التقارير المالية
 # ==========================================================
-@finance_required
+@admin_perm_required('view_finance', 'ليس لديك صلاحية عرض التقارير المالية.')
 def finance_report(request):
     ctx = _base_context(request)
 
@@ -72,7 +72,7 @@ def finance_report(request):
 # ==========================================================
 # 7. طلبات السحب
 # ==========================================================
-@finance_required
+@admin_perm_required('manage_withdrawals', 'ليس لديك صلاحية إدارة طلبات السحب.')
 def withdrawals(request):
     from decimal import Decimal
     from django.db import transaction
@@ -157,7 +157,7 @@ def withdrawals(request):
 # ==========================================================
 # 8. مدفوعات الطلاب على الحزم
 # ==========================================================
-@finance_required
+@admin_perm_required('view_finance', 'ليس لديك صلاحية عرض مدفوعات الطلاب.')
 def student_payments(request):
     ctx = _base_context(request)
 
@@ -184,7 +184,7 @@ def student_payments(request):
 # ==========================================================
 # 12. طلبات الدفع اليدوي
 # ==========================================================
-@finance_required
+@admin_perm_required('manage_manual_payments', 'ليس لديك صلاحية إدارة طلبات الدفع اليدوي.')
 def manual_payments(request):
     from core.models import ManualPayment
     ctx = _base_context(request)

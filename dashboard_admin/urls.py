@@ -72,4 +72,6 @@ urlpatterns = [
     # التحكم في وضع الصيانة الجزئي وأزرار وميزات المنصة
     path('platform-controls/',                     views.platform_controls,             name='platform_controls'),
     path('platform-controls/user-search/',         views.platform_controls_user_search, name='platform_controls_user_search'),
+
+    path('lexis/ask/',                             views.lexis_ask,                     name='lexis_ask'),
 ]

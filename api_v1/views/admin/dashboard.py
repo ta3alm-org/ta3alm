@@ -16,14 +16,14 @@ from core.models import (
     SiteSetting,
     ManualPayment,
 )
-from dashboard_admin.models import AuditLog
+from dashboard_admin.models import AuditLog, get_user_admin_permissions
 from teachers.models import (
     TeacherProfile,
     WithdrawRequest,
 )
 from api_v1.permissions import (
+    HasAdminPermission,
     IsPlatformAdmin,
-    IsPlatformOwner,
 )
 from api_v1.serializers import AuditLogSerializer
 from api_v1.models import UserSecurityProfile
@@ -66,9 +66,11 @@ class AdminDashboardAPIView(APIView):
     def get(self, request):
         _backfill_missing_user_profiles()
         site_settings = SiteSetting.load()
-        recent_logs = AuditLog.objects.select_related('admin').order_by('-created_at')[:15]
+        perms = get_user_admin_permissions(request.user)
+        recent_logs = AuditLog.objects.select_related('admin').order_by('-created_at')[:15] if perms.get('view_audit_log') else []
 
         return Response({
+            'admin_permissions': perms,
             'total_teachers': User.objects.filter(role='teacher').count(),
             'approved_teachers_count': TeacherProfile.objects.filter(is_approved=True, user__is_banned=False).count(),
             'pending_teachers_count': TeacherProfile.objects.filter(is_approved=False).count(),
@@ -93,9 +95,26 @@ class AdminDashboardAPIView(APIView):
 
     def post(self, request):
         """تحديث إعدادات المنصة الأساسية مثل نسبة عمولة المنصة أو إعدادات إصدار التطبيق."""
-        profile = getattr(request.user, 'admin_profile', None)
-        if not (request.user.is_superuser or (profile and profile.is_owner)):
-            return Response({'error': 'هذا الإجراء متاح لمالك المنصة فقط.'}, status=status.HTTP_403_FORBIDDEN)
+        perms = get_user_admin_permissions(request.user)
+        app_keys = (
+            'android_latest_version_code',
+            'android_min_required_version_code',
+            'android_latest_version_name',
+            'android_apk_url',
+            'android_update_release_notes',
+            'android_apk_sha256',
+            'android_force_update',
+            'android_assetlinks_sha256',
+            'clear_uploaded_apk',
+        )
+        touches_app = any(k in request.data for k in app_keys) or 'android_apk_file' in request.FILES
+        touches_commission = 'platform_commission_percentage' in request.data
+        if touches_app and not perms.get('manage_app_releases'):
+            return Response({'error': 'ليس لديك صلاحية إدارة إصدارات التطبيق.'}, status=status.HTTP_403_FORBIDDEN)
+        if touches_commission and not perms.get('view_finance'):
+            return Response({'error': 'ليس لديك صلاحية تعديل عمولة المنصة.'}, status=status.HTTP_403_FORBIDDEN)
+        if not touches_app and not touches_commission and not (request.user.is_superuser or perms.get('manage_app_releases')):
+            return Response({'error': 'ليس لديك صلاحية تعديل هذه الإعدادات.'}, status=status.HTTP_403_FORBIDDEN)
 
         site_settings = SiteSetting.load()
         updated_fields = []
@@ -197,7 +216,8 @@ class AdminDashboardAPIView(APIView):
 
 class AdminToggleMaintenanceAPIView(APIView):
     """تفعيل أو إلغاء وضع الصيانة."""
-    permission_classes = [IsAuthenticated, IsPlatformOwner]
+    permission_classes = [IsAuthenticated, HasAdminPermission]
+    required_admin_permission = 'manage_platform_controls'
 
     def post(self, request):
         site_settings = SiteSetting.load()

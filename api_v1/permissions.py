@@ -125,11 +125,12 @@ class IsPlatformFinance(IsPlatformAdmin):
     def has_permission(self, request, view):
         if not super().has_permission(request, view):
             return False
-        user = request.user
-        if user.is_superuser:
-            return True
-        profile = getattr(user, 'admin_profile', None)
-        return bool(profile and profile.can_view_finance)
+        from dashboard_admin.models import get_user_admin_permissions
+        perms = get_user_admin_permissions(request.user)
+        return any(
+            perms.get(k)
+            for k in ('view_finance', 'manage_withdrawals', 'manage_manual_payments')
+        )
 
 
 class IsPlatformModerator(IsPlatformAdmin):
@@ -138,9 +139,33 @@ class IsPlatformModerator(IsPlatformAdmin):
     def has_permission(self, request, view):
         if not super().has_permission(request, view):
             return False
-        user = request.user
-        if user.is_superuser:
+        from dashboard_admin.models import get_user_admin_permissions
+        perms = get_user_admin_permissions(request.user)
+        return any(
+            perms.get(k)
+            for k in (
+                'manage_users',
+                'manage_security',
+                'send_notifications',
+                'manage_support_emails',
+                'manage_support_chat',
+            )
+        )
+
+
+class HasAdminPermission(IsPlatformAdmin):
+    message = 'ليس لديك الصلاحية المحددة للوصول إلى هذا القسم.'
+
+    def has_permission(self, request, view):
+        if not super().has_permission(request, view):
+            return False
+        required = getattr(view, 'required_admin_permission', None)
+        if not required:
             return True
-        profile = getattr(user, 'admin_profile', None)
-        return bool(profile and profile.can_manage_users)
+        from dashboard_admin.models import get_user_admin_permissions
+        perms = get_user_admin_permissions(request.user)
+        if isinstance(required, (list, tuple, set)):
+            return any(bool(perms.get(k)) for k in required)
+        return bool(perms.get(required))
+
 

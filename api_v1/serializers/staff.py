@@ -38,18 +38,23 @@ class AdminProfileSerializer(serializers.ModelSerializer):
     user = UserPublicSerializer(read_only=True)
     admin_role_display = serializers.CharField(source='get_admin_role_display', read_only=True)
     appointed_by_name = serializers.SerializerMethodField()
+    effective_permissions = serializers.SerializerMethodField()
 
     class Meta:
         model = AdminProfile
         fields = [
             'id', 'user', 'admin_role', 'admin_role_display',
             'is_active_admin', 'notes', 'appointed_by_name', 'appointed_at',
+            'custom_permissions', 'effective_permissions',
         ]
 
     def get_appointed_by_name(self, obj):
         if obj.appointed_by:
             return f"{obj.appointed_by.first_name} {obj.appointed_by.last_name}".strip() or obj.appointed_by.username
         return '-'
+
+    def get_effective_permissions(self, obj):
+        return obj.get_effective_permissions()
 
 
 class AuditLogSerializer(serializers.ModelSerializer):
